@@ -1,0 +1,230 @@
+import { DIFFICULTIES, type DifficultyKey, type Status } from "../game/types";
+import { IconApple, IconCrown, IconPause, IconPlay, IconRestart } from "./Icons";
+
+export function DifficultyPicker({
+  value,
+  onChange,
+  bests,
+  compact,
+}: {
+  value: DifficultyKey;
+  onChange: (k: DifficultyKey) => void;
+  bests?: Record<DifficultyKey, number>;
+  compact?: boolean;
+}) {
+  return (
+    <div className={`grid grid-cols-3 gap-2 ${compact ? "" : "w-full"}`} role="radiogroup" aria-label="Сложность">
+      {DIFFICULTIES.map((d) => {
+        const active = d.key === value;
+        return (
+          <button
+            key={d.key}
+            role="radio"
+            aria-checked={active}
+            onClick={() => onChange(d.key)}
+            className={`btn-press group relative rounded-xl border px-2 py-2.5 text-center outline-none focus-visible:ring-2 focus-visible:ring-[#b8f34e]/60 ${
+              active
+                ? "border-[#b8f34e]/70 bg-[#b8f34e] text-[#0c2416] shadow-[0_8px_28px_-8px_rgba(184,243,78,0.5)]"
+                : "border-[#23503c] bg-[#0f2b20]/80 text-[#bfe3cd] hover:border-[#3a7a5c] hover:bg-[#123326]"
+            }`}
+          >
+            <span className="font-display block text-[11px] font-bold uppercase tracking-wide sm:text-xs">
+              {d.label}
+            </span>
+            <span className={`mt-1 flex items-center justify-center gap-1 ${active ? "text-[#274d12]" : "text-[#6f9c86]"}`}>
+              {[0, 1, 2].map((i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 w-1.5 rounded-full ${
+                    i < d.dots ? (active ? "bg-[#274d12]" : "bg-[#b8f34e]") : active ? "bg-[#274d12]/25" : "bg-[#2b5a44]"
+                  }`}
+                />
+              ))}
+              <span className="ml-1 text-[10px] font-bold">×{d.mult}</span>
+            </span>
+            {bests && (bests[d.key] ?? 0) > 0 && (
+              <span
+                className={`mt-1 block text-[10px] font-semibold ${active ? "text-[#274d12]" : "text-[#fbbf24]/90"}`}
+              >
+                рекорд {bests[d.key]}
+              </span>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Hint({ children }: { children: React.ReactNode }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 text-[12px] font-medium text-[#8fb8a3]">
+      {children}
+    </span>
+  );
+}
+
+export function GameOverlay({
+  status,
+  score,
+  best,
+  isNewRecord,
+  eaten,
+  difficultyKey,
+  bests,
+  onDifficulty,
+  onStart,
+  onResume,
+  onRestart,
+  onMenu,
+}: {
+  status: Status;
+  score: number;
+  best: number;
+  isNewRecord: boolean;
+  eaten: number;
+  difficultyKey: DifficultyKey;
+  bests: Record<DifficultyKey, number>;
+  onDifficulty: (k: DifficultyKey) => void;
+  onStart: () => void;
+  onResume: () => void;
+  onRestart: () => void;
+  onMenu: () => void;
+}) {
+  if (status === "running") return null;
+
+  return (
+    <div className="overlay-fade absolute inset-0 z-20 flex overflow-y-auto rounded-[22px] bg-[#06140e]/82 p-4 backdrop-blur-[3px]">
+      {status === "idle" && (
+        <div className="m-auto flex w-full max-w-sm flex-col items-center text-center">
+          <div className="rise-in mb-3 inline-flex items-center gap-2 rounded-full border border-[#fbbf24]/40 bg-[#fbbf24]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#fbbf24]">
+            <IconApple className="h-3.5 w-3.5" />
+            Аркадная классика
+          </div>
+          <h2 className="rise-in font-display text-4xl font-black leading-none tracking-tight text-[#eafff1] sm:text-5xl">
+            ЗМЕЙ<span className="text-[#b8f34e]">КА</span>
+          </h2>
+          <p className="rise-in-1 mt-3 max-w-[280px] text-sm leading-relaxed text-[#9cc4ae]">
+            Собирай яблоки, расти хвост и не врезайся в стены. Чем сложнее режим — тем дороже очки.
+          </p>
+          <div className="rise-in-2 mt-5 w-full">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#6f9c86]">Сложность</p>
+            <DifficultyPicker value={difficultyKey} onChange={onDifficulty} bests={bests} />
+          </div>
+          <button
+            onClick={onStart}
+            className="play-glow btn-press rise-in-3 mt-6 inline-flex w-full max-w-[260px] items-center justify-center gap-2.5 rounded-xl bg-[#b8f34e] px-8 py-4 font-display text-sm font-bold uppercase tracking-widest text-[#0c2416]"
+          >
+            <IconPlay className="h-4 w-4" />
+            Играть
+          </button>
+          <div className="rise-in-3 mt-5 hidden flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:flex">
+            <Hint>
+              <span className="kbd">↑</span>
+              <span className="kbd">↓</span>
+              <span className="kbd">←</span>
+              <span className="kbd">→</span>
+              движение
+            </Hint>
+            <Hint>
+              <span className="kbd">Space</span> пауза
+            </Hint>
+            <Hint>
+              <span className="kbd">R</span> заново
+            </Hint>
+          </div>
+          <p className="rise-in-3 mt-4 text-[12px] font-medium text-[#6f9c86] sm:hidden">
+            Свайпы по полю · клавиши-стрелки на клавиатуре
+          </p>
+        </div>
+      )}
+
+      {status === "paused" && (
+        <div className="m-auto flex w-full max-w-xs flex-col items-center text-center">
+          <div className="rise-in flex h-14 w-14 items-center justify-center rounded-2xl border border-[#3a7a5c] bg-[#123326] text-[#b8f34e] shadow-[0_0_40px_-6px_rgba(184,243,78,0.45)]">
+            <IconPause className="h-6 w-6" />
+          </div>
+          <h2 className="rise-in font-display mt-4 text-3xl font-black uppercase tracking-tight text-[#eafff1]">
+            Пауза
+          </h2>
+          <p className="rise-in-1 mt-2 text-sm text-[#9cc4ae]">
+            Змейка замерла. Счёт: <span className="font-bold text-[#b8f34e]">{score}</span>
+          </p>
+          <div className="rise-in-2 mt-6 flex w-full flex-col gap-2.5">
+            <button
+              onClick={onResume}
+              className="btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#b8f34e] px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#0c2416] shadow-[0_10px_30px_-8px_rgba(184,243,78,0.55)]"
+            >
+              <IconPlay className="h-4 w-4" />
+              Продолжить
+            </button>
+            <button
+              onClick={onRestart}
+              className="btn-press inline-flex items-center justify-center gap-2 rounded-xl border border-[#3a7a5c] bg-[#0f2b20] px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#bfe3cd] hover:bg-[#143828]"
+            >
+              <IconRestart className="h-4 w-4" />
+              Заново
+            </button>
+          </div>
+          <p className="rise-in-3 mt-4 hidden items-center gap-1.5 text-[12px] text-[#6f9c86] sm:inline-flex">
+            <span className="kbd">Space</span> — вернуться в игру
+          </p>
+        </div>
+      )}
+
+      {status === "over" && (
+        <div className="m-auto flex w-full max-w-sm flex-col items-center text-center">
+          {isNewRecord ? (
+            <div className="ribbon-sway rise-in inline-flex items-center gap-2 rounded-lg border border-[#fbbf24]/60 bg-gradient-to-b from-[#fbbf24]/20 to-[#b47b12]/10 px-4 py-1.5">
+              <IconCrown className="h-4 w-4 text-[#fbbf24]" />
+              <span className="gold-shimmer font-display text-sm font-black uppercase tracking-[0.14em]">
+                Новый рекорд!
+              </span>
+            </div>
+          ) : (
+            <div className="rise-in inline-flex items-center gap-2 rounded-full border border-[#ff5d5d]/40 bg-[#ff5d5d]/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#ff8a8a]">
+              Столкновение
+            </div>
+          )}
+          <h2 className="rise-in font-display mt-3 text-3xl font-black uppercase leading-none tracking-tight text-[#eafff1] sm:text-4xl">
+            Игра окончена
+          </h2>
+          <div className="rise-in-1 mt-5 grid w-full grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-[#23503c] bg-[#0f2b20]/85 px-4 py-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f9c86]">Счёт</p>
+              <p className="font-display mt-1 text-3xl font-black text-[#b8f34e]">{score}</p>
+            </div>
+            <div className="rounded-xl border border-[#fbbf24]/30 bg-[#2b2008]/60 px-4 py-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b99448]">Рекорд</p>
+              <p className="font-display mt-1 flex items-center gap-1.5 text-3xl font-black text-[#fbbf24]">
+                <IconCrown className="h-5 w-5" />
+                {best}
+              </p>
+            </div>
+          </div>
+          <p className="rise-in-2 mt-3 text-sm text-[#9cc4ae]">
+            Съедено яблок: <span className="font-bold text-[#ff8a7a]">{eaten}</span>
+          </p>
+          <div className="rise-in-2 mt-5 flex w-full flex-col gap-2.5 sm:flex-row">
+            <button
+              onClick={onRestart}
+              className="play-glow btn-press inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#b8f34e] px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#0c2416]"
+            >
+              <IconRestart className="h-4 w-4" />
+              Ещё раз
+            </button>
+            <button
+              onClick={onMenu}
+              className="btn-press inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#3a7a5c] bg-[#0f2b20] px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#bfe3cd] hover:bg-[#143828]"
+            >
+              В меню
+            </button>
+          </div>
+          <p className="rise-in-3 mt-4 hidden items-center gap-1.5 text-[12px] text-[#6f9c86] sm:inline-flex">
+            <span className="kbd">Enter</span> — сыграть ещё раз
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

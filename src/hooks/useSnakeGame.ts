@@ -1,0 +1,759 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  BASE_POINTS,
+  COLS,
+  ROWS,
+  difficultyOf,
+  type Difficulty,
+  type DifficultyKey,
+  type SessionStats,
+  type Status,
+  type Vec,
+} from "../game/types";
+import { sfx } from "../game/sound";
+
+interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  max: number;
+  size: number;
+  color: string;
+}
+
+interface FloatText {
+  x: number;
+  y: number;
+  life: number;
+  max: number;
+  text: string;
+  color: string;
+}
+
+interface Ring {
+  x: number;
+  y: number;
+  t: number;
+}
+
+interface Engine {
+  snake: Vec[];
+  prev: Vec[];
+  dir: Vec;
+  queue: Vec[];
+  food: Vec;
+  acc: number;
+  tick: number;
+  status: Status;
+  score: number;
+  eaten: number;
+  particles: Particle[];
+  floats: FloatText[];
+  rings: Ring[];
+  shake: number;
+  flash: number;
+  pw: number;
+  dpr: number;
+}
+
+const EAT_COLORS = ["#ffd166", "#ff6b6b", "#b8f34e", "#4ade80"];
+const DIE_COLORS = ["#ff5d5d", "#ffd166", "#b8f34e", "#f97316"];
+
+function loadBest(key: DifficultyKey): number {
+  try {
+    return Number(localStorage.getItem(`snake.best.${key}`)) || 0;
+  } catch {
+    return 0;
+  }
+}
+
+function saveBest(key: DifficultyKey, v: number) {
+  try {
+    localStorage.setItem(`snake.best.${key}`, String(v));
+  } catch {
+    /* приватный режим — не страшно */
+  }
+}
+
+function loadSoundPref(): boolean {
+  try {
+    return localStorage.getItem("snake.sound") !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function useSnakeGame() {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const boardWrapRef = useRef<HTMLDivElement | null>(null);
+
+  const g = useRef<Engine>({
+    snake: [],
+    prev: [],
+    dir: { x: 1, y: 0 },
+    queue: [],
+    food: { x: 15, y: 10 },
+    acc: 0,
+    tick: 120,
+    status: "idle",
+    score: 0,
+    eaten: 0,
+    particles: [],
+    floats: [],
+    rings: [],
+    shake: 0,
+    flash: 0,
+    pw: 0,
+    dpr: 1,
+  });
+
+  const [difficultyKey, setDifficultyKey] = useState<DifficultyKey>(() => {
+    try {
+      const k = localStorage.getItem("snake.difficulty") as DifficultyKey | null;
+      if (k && ["easy", "medium", "hard"].includes(k)) return k;
+    } catch { /* noop */ }
+    return "medium";
+  });
+  const diffRef = useRef<Difficulty>(difficultyOf(difficultyKey));
+
+  const [status, setStatus] = useState<Status>("idle");
+  const [score, setScore] = useState(0);
+  const [eaten, setEaten] = useState(0);
+  const [len, setLen] = useState(3);
+  const [best, setBest] = useState(() => loadBest(difficultyKey));
+  const bestRef = useRef(best);
+  const [bests, setBests] = useState<Record<DifficultyKey, number>>(() => ({
+    easy: loadBest("easy"),
+    medium: loadBest("medium"),
+    hard: loadBest("hard"),
+  }));
+  const [isNewRecord, setIsNewRecord] = useState(false);
+  const [soundOn, setSoundOn] = useState(loadSoundPref);
+  const [stats, setStats] = useState<SessionStats>({ games: 0, apples: 0, bestLen: 3 });
+
+  useEffect(() => {
+    sfx.setEnabled(soundOn);
+    try {
+      localStorage.setItem("snake.sound", soundOn ? "1" : "0");
+    } catch { /* noop */ }
+  }, [soundOn]);
+
+  /* ---------- helpers ---------- */
+
+  const placeFood = useCallback(() => {
+    const s = g.current;
+    const free: Vec[] = [];
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++)
+        if (!s.snake.some((p) => p.x === x && p.y === y)) free.push({ x, y });
+    s.food = free.length
+      ? free[Math.floor(Math.random() * free.length)]
+      : { x: 0, y: 0 };
+  }, []);
+
+  const resetField = useCallback(() => {
+    const s = g.current;
+    const cy = Math.floor(ROWS / 2);
+    s.snake = [
+      { x: 5, y: cy },
+      { x: 4, y: cy },
+      { x: 3, y: cy },
+    ];
+    s.prev = s.snake.map((p) => ({ ...p }));
+    s.dir = { x: 1, y: 0 };
+    s.queue = [];
+    s.score = 0;
+    s.eaten = 0;
+    s.acc = 0;
+    s.tick = diffRef.current.interval;
+    s.particles = [];
+    s.floats = [];
+    s.rings = [];
+    s.shake = 0;
+    s.flash = 0;
+    placeFood();
+    setScore(0);
+    setEaten(0);
+    setLen(3);
+  }, [placeFood]);
+
+  const burst = useCallback((cx: number, cy: number, colors: string[], count: number, power: number) => {
+    const s = g.current;
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = (0.4 + Math.random() * 0.9) * power;
+      s.particles.push({
+        x: cx,
+        y: cy,
+        vx: Math.cos(a) * sp,
+        vy: Math.sin(a) * sp,
+        life: 1,
+        max: 0.5 + Math.random() * 0.5,
+        size: 2 + Math.random() * 3.4,
+        color: colors[Math.floor(Math.random() * colors.length)],
+      });
+    }
+  }, []);
+
+  /* ---------- game step ---------- */
+
+  const die = useCallback(() => {
+    const s = g.current;
+    s.status = "over";
+    setStatus("over");
+    s.shake = 1;
+    s.flash = 1;
+    const head = s.snake[0] ?? { x: 10, y: 10 };
+    burst(head.x + 0.5, head.y + 0.5, DIE_COLORS, 30, 4.6);
+    sfx.die();
+    const d = diffRef.current;
+    if (s.score > bestRef.current) {
+      saveBest(d.key, s.score);
+      bestRef.current = s.score;
+      setBest(s.score);
+      setBests((b) => ({ ...b, [d.key]: s.score }));
+      setIsNewRecord(true);
+      setTimeout(() => sfx.record(), 380);
+    } else {
+      setIsNewRecord(false);
+    }
+    setStats((st) => ({
+      games: st.games + 1,
+      apples: st.apples + s.eaten,
+      bestLen: Math.max(st.bestLen, s.snake.length),
+    }));
+  }, [burst]);
+
+  const step = useCallback(() => {
+    const s = g.current;
+    s.prev = s.snake.map((p) => ({ ...p }));
+    while (s.queue.length) {
+      const d = s.queue.shift()!;
+      if (d.x !== -s.dir.x || d.y !== -s.dir.y) {
+        s.dir = d;
+        break;
+      }
+    }
+    const head = s.snake[0];
+    const nx = head.x + s.dir.x;
+    const ny = head.y + s.dir.y;
+    if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) return die();
+    const willEat = nx === s.food.x && ny === s.food.y;
+    const limit = willEat ? s.snake.length : s.snake.length - 1;
+    for (let i = 0; i < limit; i++) {
+      if (s.snake[i].x === nx && s.snake[i].y === ny) return die();
+    }
+    s.snake.unshift({ x: nx, y: ny });
+    if (willEat) {
+      s.eaten++;
+      const pts = BASE_POINTS * diffRef.current.mult;
+      s.score += pts;
+      setScore(s.score);
+      setEaten(s.eaten);
+      setLen(s.snake.length);
+      burst(nx + 0.5, ny + 0.5, EAT_COLORS, 16, 3.4);
+      s.rings.push({ x: nx + 0.5, y: ny + 0.5, t: 0 });
+      s.floats.push({
+        x: nx + 0.5,
+        y: ny + 0.2,
+        life: 1,
+        max: 0.9,
+        text: `+${pts}`,
+        color: "#ffd166",
+      });
+      sfx.eat(s.eaten);
+      placeFood();
+      const base = diffRef.current.interval;
+      s.tick = Math.max(base * 0.55, base - s.eaten * 2.4);
+    } else {
+      s.snake.pop();
+    }
+  }, [burst, die, placeFood]);
+
+  /* ---------- rendering ---------- */
+
+  const render = useCallback((now: number) => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const s = g.current;
+    const W = s.pw;
+    if (!W) return;
+    const cell = W / COLS;
+    ctx.setTransform(s.dpr, 0, 0, s.dpr, 0, 0);
+    ctx.clearRect(0, 0, W, W);
+
+    let ox = 0;
+    let oy = 0;
+    if (s.shake > 0.01) {
+      ox = (Math.random() - 0.5) * s.shake * 12;
+      oy = (Math.random() - 0.5) * s.shake * 12;
+    }
+    ctx.save();
+    ctx.translate(ox, oy);
+
+    // фон поля
+    const bg = ctx.createLinearGradient(0, 0, W, W);
+    bg.addColorStop(0, "#0d251b");
+    bg.addColorStop(1, "#08180f");
+    ctx.fillStyle = bg;
+    ctx.fillRect(-14, -14, W + 28, W + 28);
+
+    // шахматная подложка
+    ctx.fillStyle = "rgba(184, 243, 78, 0.018)";
+    for (let y = 0; y < ROWS; y++)
+      for (let x = (y % 2); x < COLS; x += 2)
+        ctx.fillRect(x * cell, y * cell, cell, cell);
+
+    // сетка
+    ctx.strokeStyle = "rgba(148, 233, 180, 0.055)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let i = 1; i < COLS; i++) {
+      ctx.moveTo(i * cell, 0);
+      ctx.lineTo(i * cell, W);
+      ctx.moveTo(0, i * cell);
+      ctx.lineTo(W, i * cell);
+    }
+    ctx.stroke();
+
+    // мягкое свечение вокруг еды
+    const fgx = (s.food.x + 0.5) * cell;
+    const fgy = (s.food.y + 0.5) * cell;
+    const halo = ctx.createRadialGradient(fgx, fgy, 0, fgx, fgy, cell * 3.2);
+    halo.addColorStop(0, "rgba(255, 93, 93, 0.16)");
+    halo.addColorStop(1, "rgba(255, 93, 93, 0)");
+    ctx.fillStyle = halo;
+    ctx.fillRect(fgx - cell * 3.2, fgy - cell * 3.2, cell * 6.4, cell * 6.4);
+
+    // яблоко
+    const pulse = 1 + Math.sin(now / 220) * 0.08;
+    const bob = Math.sin(now / 480) * cell * 0.05;
+    const r = cell * 0.32 * pulse;
+    ctx.save();
+    ctx.shadowColor = "rgba(255, 93, 93, 0.65)";
+    ctx.shadowBlur = cell * 0.55;
+    const ag = ctx.createRadialGradient(fgx - r * 0.35, fgy + bob - r * 0.4, r * 0.15, fgx, fgy + bob, r);
+    ag.addColorStop(0, "#ff9d8a");
+    ag.addColorStop(0.45, "#f1503f");
+    ag.addColorStop(1, "#b3122e");
+    ctx.fillStyle = ag;
+    ctx.beginPath();
+    ctx.arc(fgx, fgy + bob, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    // блик, черенок и листик
+    ctx.fillStyle = "rgba(255,255,255,0.55)";
+    ctx.beginPath();
+    ctx.ellipse(fgx - r * 0.34, fgy + bob - r * 0.38, r * 0.18, r * 0.12, -0.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#7a4a21";
+    ctx.lineWidth = Math.max(1.4, cell * 0.06);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(fgx, fgy + bob - r * 0.9);
+    ctx.lineTo(fgx + r * 0.14, fgy + bob - r * 1.28);
+    ctx.stroke();
+    ctx.fillStyle = "#4ade80";
+    ctx.beginPath();
+    ctx.ellipse(fgx + r * 0.42, fgy + bob - r * 1.18, r * 0.3, r * 0.15, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // змейка (интерполяция между тиками)
+    const a = s.status === "running" ? Math.min(1, s.acc / s.tick) : 1;
+    const pts = s.snake.map((p, i) => {
+      const f = s.prev[Math.min(i, s.prev.length - 1)] ?? p;
+      return {
+        x: (f.x + (p.x - f.x) * a + 0.5) * cell,
+        y: (f.y + (p.y - f.y) * a + 0.5) * cell,
+      };
+    });
+    const dead = s.status === "over";
+    if (pts.length > 1) {
+      const head = pts[0];
+      const tail = pts[pts.length - 1];
+      const grad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
+      if (dead) {
+        grad.addColorStop(0, "#9db4a6");
+        grad.addColorStop(1, "#4c6a5b");
+      } else {
+        grad.addColorStop(0, "#d9ff5e");
+        grad.addColorStop(0.35, "#8be448");
+        grad.addColorStop(1, "#0f8a56");
+      }
+      ctx.save();
+      if (!dead) {
+        ctx.shadowColor = "rgba(163, 255, 80, 0.4)";
+        ctx.shadowBlur = cell * 0.42;
+      }
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = cell * 0.72;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      ctx.stroke();
+      ctx.restore();
+    }
+    // голова + глаза
+    if (pts.length) {
+      const h = pts[0];
+      ctx.save();
+      if (!dead) {
+        ctx.shadowColor = "rgba(212, 255, 94, 0.7)";
+        ctx.shadowBlur = cell * 0.5;
+      }
+      ctx.fillStyle = dead ? "#a9c2b3" : "#e2ff6b";
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, cell * 0.42, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      const d = s.dir;
+      const ex = -d.y;
+      const ey = d.x;
+      for (const sgn of [1, -1]) {
+        const cxp = h.x + d.x * cell * 0.12 + ex * cell * 0.17 * sgn;
+        const cyp = h.y + d.y * cell * 0.12 + ey * cell * 0.17 * sgn;
+        if (dead) {
+          ctx.strokeStyle = "#1d3a2d";
+          ctx.lineWidth = Math.max(1.2, cell * 0.05);
+          ctx.lineCap = "round";
+          const k = cell * 0.08;
+          ctx.beginPath();
+          ctx.moveTo(cxp - k, cyp - k);
+          ctx.lineTo(cxp + k, cyp + k);
+          ctx.moveTo(cxp + k, cyp - k);
+          ctx.lineTo(cxp - k, cyp + k);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(cxp, cyp, cell * 0.115, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = "#123024";
+          ctx.beginPath();
+          ctx.arc(cxp + d.x * cell * 0.045, cyp + d.y * cell * 0.045, cell * 0.055, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+
+    // кольца-волны при поедании
+    for (const ring of s.rings) {
+      const rr = cell * (0.4 + ring.t * 1.5);
+      ctx.strokeStyle = `rgba(255, 209, 102, ${(1 - ring.t) * 0.55})`;
+      ctx.lineWidth = Math.max(1.5, cell * 0.06 * (1 - ring.t));
+      ctx.beginPath();
+      ctx.arc(ring.x * cell, ring.y * cell, rr, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // частицы
+    for (const p of s.particles) {
+      ctx.globalAlpha = Math.max(0, p.life / p.max);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x * cell, p.y * cell, p.size * (cell / 26), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+
+    // всплывающие очки
+    for (const f of s.floats) {
+      ctx.globalAlpha = Math.max(0, f.life / f.max);
+      ctx.fillStyle = f.color;
+      ctx.font = `800 ${Math.round(cell * 0.52)}px Manrope, sans-serif`;
+      ctx.textAlign = "center";
+      ctx.fillText(f.text, f.x * cell, f.y * cell);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+
+    // красная вспышка при гибели
+    if (s.flash > 0.01) {
+      ctx.fillStyle = `rgba(255, 60, 60, ${s.flash * 0.28})`;
+      ctx.fillRect(0, 0, W, W);
+    }
+    // виньетка
+    const vg = ctx.createRadialGradient(W / 2, W / 2, W * 0.36, W / 2, W / 2, W * 0.72);
+    vg.addColorStop(0, "rgba(0,0,0,0)");
+    vg.addColorStop(1, "rgba(0,0,0,0.34)");
+    ctx.fillStyle = vg;
+    ctx.fillRect(0, 0, W, W);
+  }, []);
+
+  /* ---------- главный цикл ---------- */
+
+  useEffect(() => {
+    resetField();
+    let raf = 0;
+    let last = performance.now();
+    const frame = (now: number) => {
+      const dt = Math.min(50, now - last);
+      last = now;
+      const s = g.current;
+      if (s.status === "running") {
+        s.acc += dt;
+        let guard = 0;
+        while (s.acc >= s.tick && guard < 4) {
+          s.acc -= s.tick;
+          step();
+          guard++;
+          if (s.status !== "running") break;
+        }
+      }
+      // затухания
+      s.shake = Math.max(0, s.shake - dt / 420);
+      s.flash = Math.max(0, s.flash - dt / 520);
+      for (const ring of s.rings) ring.t += dt / 460;
+      s.rings = s.rings.filter((r) => r.t < 1);
+      for (const p of s.particles) {
+        p.life -= dt / 1000;
+        p.x += (p.vx * dt) / 1000;
+        p.y += (p.vy * dt) / 1000;
+        p.vx *= 0.985;
+        p.vy *= 0.985;
+      }
+      s.particles = s.particles.filter((p) => p.life > 0);
+      for (const f of s.floats) {
+        f.life -= dt / 1000;
+        f.y -= dt / 1400;
+      }
+      s.floats = s.floats.filter((f) => f.life > 0);
+      render(now);
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [resetField, step, render]);
+
+  /* ---------- размер канваса ---------- */
+
+  useEffect(() => {
+    const wrap = boardWrapRef.current;
+    const canvas = canvasRef.current;
+    if (!wrap || !canvas) return;
+    const apply = () => {
+      const rect = wrap.getBoundingClientRect();
+      const size = Math.floor(Math.min(rect.width, rect.height));
+      if (size <= 0) return;
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.width = Math.floor(size * dpr);
+      canvas.height = Math.floor(size * dpr);
+      g.current.pw = size;
+      g.current.dpr = dpr;
+    };
+    apply();
+    const ro = new ResizeObserver(apply);
+    ro.observe(wrap);
+    return () => ro.disconnect();
+  }, []);
+
+  /* ---------- действия ---------- */
+
+  const start = useCallback(() => {
+    sfx.unlock();
+    resetField();
+    g.current.status = "running";
+    setStatus("running");
+    setIsNewRecord(false);
+    sfx.start();
+  }, [resetField]);
+
+  const restart = useCallback(() => {
+    start();
+  }, [start]);
+
+  const togglePause = useCallback(() => {
+    const s = g.current;
+    if (s.status === "running") {
+      s.status = "paused";
+      setStatus("paused");
+      sfx.pause();
+    } else if (s.status === "paused") {
+      s.status = "running";
+      setStatus("running");
+      sfx.resume();
+    }
+  }, []);
+
+  const toMenu = useCallback(() => {
+    const s = g.current;
+    s.status = "idle";
+    setStatus("idle");
+    setIsNewRecord(false);
+    resetField();
+    sfx.click();
+  }, [resetField]);
+
+  const steer = useCallback((d: Vec) => {
+    const s = g.current;
+    if (s.status !== "running") return;
+    const lastDir = s.queue.length ? s.queue[s.queue.length - 1] : s.dir;
+    if (d.x === -lastDir.x && d.y === -lastDir.y) return;
+    if (d.x === lastDir.x && d.y === lastDir.y) return;
+    if (s.queue.length < 3) s.queue.push({ ...d });
+  }, []);
+
+  const setDifficulty = useCallback((key: DifficultyKey) => {
+    const d = difficultyOf(key);
+    diffRef.current = d;
+    setDifficultyKey(key);
+    try {
+      localStorage.setItem("snake.difficulty", key);
+    } catch { /* noop */ }
+    setBest(loadBest(key));
+    bestRef.current = loadBest(key);
+    setIsNewRecord(false);
+    const s = g.current;
+    s.tick = Math.max(d.interval * 0.55, d.interval - s.eaten * 2.4);
+    sfx.click();
+  }, []);
+
+  const toggleSound = useCallback(() => {
+    setSoundOn((v) => !v);
+  }, []);
+
+  /* ---------- клавиатура ---------- */
+
+  useEffect(() => {
+    const KEYMAP: Record<string, Vec> = {
+      ArrowUp: { x: 0, y: -1 },
+      KeyW: { x: 0, y: -1 },
+      ArrowDown: { x: 0, y: 1 },
+      KeyS: { x: 0, y: 1 },
+      ArrowLeft: { x: -1, y: 0 },
+      KeyA: { x: -1, y: 0 },
+      ArrowRight: { x: 1, y: 0 },
+      KeyD: { x: 1, y: 0 },
+    };
+    const onKey = (e: KeyboardEvent) => {
+      const s = g.current;
+      if (e.repeat && e.code !== "ArrowUp" && e.code !== "ArrowDown" && e.code !== "ArrowLeft" && e.code !== "ArrowRight") return;
+      const dir = KEYMAP[e.code];
+      if (dir) {
+        e.preventDefault();
+        steer(dir);
+        return;
+      }
+      if (e.code === "Space" || e.code === "Enter") {
+        e.preventDefault();
+        if (s.status === "idle" || s.status === "over") start();
+        else togglePause();
+        return;
+      }
+      if (e.code === "KeyP") {
+        togglePause();
+        return;
+      }
+      if (e.code === "KeyR") {
+        if (s.status !== "idle") restart();
+        return;
+      }
+      if (e.code === "Escape" && s.status === "running") {
+        togglePause();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [steer, start, togglePause, restart]);
+
+  /* ---------- свайпы и тап ---------- */
+
+  useEffect(() => {
+    const el = boardWrapRef.current;
+    if (!el) return;
+    let sx = 0;
+    let sy = 0;
+    let tracking = false;
+    let moved = false;
+    let t0 = 0;
+    const onStart = (e: TouchEvent) => {
+      const t = e.touches[0];
+      if (!t) return;
+      sx = t.clientX;
+      sy = t.clientY;
+      tracking = true;
+      moved = false;
+      t0 = performance.now();
+    };
+    const onMove = (e: TouchEvent) => {
+      if (!tracking) return;
+      e.preventDefault();
+      const t = e.touches[0];
+      if (!t) return;
+      const dx = t.clientX - sx;
+      const dy = t.clientY - sy;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) >= 26) {
+        moved = true;
+        steer(
+          Math.abs(dx) > Math.abs(dy)
+            ? { x: Math.sign(dx), y: 0 }
+            : { x: 0, y: Math.sign(dy) }
+        );
+        sx = t.clientX;
+        sy = t.clientY;
+      }
+    };
+    const onEnd = (e: TouchEvent) => {
+      if (!tracking) return;
+      tracking = false;
+      const s = g.current;
+      const target = e.target as HTMLElement | null;
+      if (target && target.closest("button, a")) return;
+      if (!moved && performance.now() - t0 < 260) {
+        if (s.status === "over" || s.status === "idle") start();
+        else if (s.status === "paused") togglePause();
+      }
+    };
+    el.addEventListener("touchstart", onStart, { passive: true });
+    el.addEventListener("touchmove", onMove, { passive: false });
+    el.addEventListener("touchend", onEnd);
+    return () => {
+      el.removeEventListener("touchstart", onStart);
+      el.removeEventListener("touchmove", onMove);
+      el.removeEventListener("touchend", onEnd);
+    };
+  }, [steer, start, togglePause]);
+
+  /* ---------- автопауза при уходе со вкладки ---------- */
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden && g.current.status === "running") {
+        g.current.status = "paused";
+        setStatus("paused");
+      }
+    };
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
+  return {
+    canvasRef,
+    boardWrapRef,
+    status,
+    score,
+    eaten,
+    len,
+    best,
+    bests,
+    isNewRecord,
+    difficultyKey,
+    difficulty: diffRef.current,
+    soundOn,
+    stats,
+    start,
+    restart,
+    togglePause,
+    toMenu,
+    steer,
+    setDifficulty,
+    toggleSound,
+  };
+}

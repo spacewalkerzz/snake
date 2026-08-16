@@ -1,0 +1,142 @@
+interface IconProps {
+  className?: string;
+  strokeWidth?: number;
+}
+
+const base = (className?: string) => className ?? "w-5 h-5";
+
+export function IconPlay({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={base(className)} aria-hidden>
+      <path d="M8 5.5a1 1 0 0 1 1.53-.85l10 6.5a1 1 0 0 1 0 1.7l-10 6.5A1 1 0 0 1 8 18.5v-13Z" />
+    </svg>
+  );
+}
+
+export function IconPause({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={base(className)} aria-hidden>
+      <rect x="6" y="4.5" width="4" height="15" rx="1.4" />
+      <rect x="14" y="4.5" width="4" height="15" rx="1.4" />
+    </svg>
+  );
+}
+
+export function IconRestart({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={base(className)} aria-hidden>
+      <path d="M3 12a9 9 0 1 0 3.4-7.05" />
+      <path d="M3 4v5h5" />
+    </svg>
+  );
+}
+
+export function IconCrown({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={base(className)} aria-hidden>
+      <path d="M3 8.6a1 1 0 0 1 1.6-.76l3.9 3.1 3.65-5.5a1 1 0 0 1 1.7 0l3.65 5.5 3.9-3.1A1 1 0 0 1 23 8.6l-1.7 8.6a1 1 0 0 1-1 .8H5.7a1 1 0 0 1-1-.8L3 8.6Z" />
+      <rect x="4" y="19" width="16" height="2.2" rx="1.1" />
+    </svg>
+  );
+}
+
+export function IconSound({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={base(className)} aria-hidden>
+      <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z" fill="currentColor" stroke="none" />
+      <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+      <path d="M18.5 6a9 9 0 0 1 0 12" />
+    </svg>
+  );
+}
+
+export function IconMuted({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={base(className)} aria-hidden>
+      <path d="M11 5 6.5 9H3v6h3.5L11 19V5Z" fill="currentColor" stroke="none" />
+      <path d="m16 9 5 6" />
+      <path d="m21 9-5 6" />
+    </svg>
+  );
+}
+
+export function IconChevron({ className, direction = "up" }: IconProps & { direction?: "up" | "down" | "left" | "right" }) {
+  const rot = { up: 0, right: 90, down: 180, left: 270 }[direction];
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" className={base(className)} style={{ transform: `rotate(${rot}deg)` }} aria-hidden>
+      <path d="m5 15 7-7 7 7" />
+    </svg>
+  );
+}
+
+export function IconApple({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <path d="M12 6.5c-.4-1.6.5-3.3 2.2-3.8" fill="none" stroke="#7a4a21" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M14.4 4.6c1.9-.3 3 .7 3.2 2-1.6.5-2.9-.3-3.2-2Z" fill="#4ade80" />
+      <path
+        d="M12 8.2c-1-.9-2.4-1.3-3.8-.9C5.4 8 3.6 10.6 4.2 14c.6 3.4 3 6.4 5.4 6.4 1 0 1.7-.5 2.4-.5s1.4.5 2.4.5c2.4 0 4.8-3 5.4-6.4.6-3.4-1.2-6-4-6.7-1.4-.4-2.8 0-3.8.9Z"
+        fill="#f1503f"
+      />
+      <ellipse cx="9" cy="11.4" rx="1.3" ry="0.9" fill="rgba(255,255,255,0.55)" transform="rotate(-24 9 11.4)" />
+    </svg>
+  );
+}
+
+export function IconSnakeMark({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 48 48" className={base(className)} aria-hidden>
+      <rect x="2" y="2" width="44" height="44" rx="13" fill="#103023" stroke="#2b5a44" strokeWidth="2" />
+      <path
+        d="M14 31c0-4 3.2-6 7-6h6c3 0 5-1.6 5-4s-2-4-5-4h-8"
+        fill="none"
+        stroke="#8be448"
+        strokeWidth="5.4"
+        strokeLinecap="round"
+      />
+      <circle cx="34.5" cy="31" r="5" fill="#d9ff5e" />
+      <circle cx="33" cy="29.6" r="1.15" fill="#123024" />
+      <circle cx="36.4" cy="29.6" r="1.15" fill="#123024" />
+      <circle cx="12.5" cy="17" r="3.4" fill="#f1503f" />
+      <path d="M12.5 13.2c.8-1.4 2.4-1.6 3.4-1" fill="none" stroke="#4ade80" strokeWidth="1.6" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconBolt({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={base(className)} aria-hidden>
+      <path d="M13.4 2 5 13.5h5.2L10 22l8.6-11.7h-5.4L13.4 2Z" />
+    </svg>
+  );
+}
+
+export function IconRuler({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={base(className)} aria-hidden>
+      <path d="M21 8 8 21l-5-5L16 3l5 5Z" />
+      <path d="m7.5 10.5 2 2" />
+      <path d="m10.5 7.5 2 2" />
+      <path d="m13.5 4.5 2 2" />
+    </svg>
+  );
+}
+
+export function IconHand({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={base(className)} aria-hidden>
+      <path d="M9 11V4.8a1.8 1.8 0 0 1 3.6 0V10" />
+      <path d="M12.6 10V3.9a1.8 1.8 0 0 1 3.6 0V10" />
+      <path d="M16.2 10V5.4a1.8 1.8 0 0 1 3.6 0V13c0 4.8-3.2 8-8 8-3.8 0-5.7-2-7.6-5.8L3 12.7a1.9 1.9 0 0 1 3.2-2L9 13.6" />
+    </svg>
+  );
+}
+
+export function IconKeyboard({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={base(className)} aria-hidden>
+      <rect x="2" y="6" width="20" height="12" rx="2.5" />
+      <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M6 14h.01M18 14h.01M9 14h6" />
+    </svg>
+  );
+}
