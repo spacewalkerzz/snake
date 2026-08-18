@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSnakeGame } from "./hooks/useSnakeGame";
 import { HUD } from "./components/HUD";
 import { GameOverlay } from "./components/Overlays";
@@ -17,13 +17,6 @@ const FIREFLIES = [
   { left: "44%", top: "12%", size: 3, color: "#8be448", dur: 15, dx: "60px", dy: "60px", op: 0.35, delay: 2.5 },
 ];
 
-const STATUS_META: Record<string, { label: string; dot: string; text: string }> = {
-  idle: { label: "Готово к старту", dot: "bg-[#6f9c86]", text: "text-[#8fb8a3]" },
-  running: { label: "В игре", dot: "bg-[#b8f34e] animate-pulse", text: "text-[#b8f34e]" },
-  paused: { label: "Пауза", dot: "bg-[#fbbf24]", text: "text-[#fbbf24]" },
-  over: { label: "Раунд завершён", dot: "bg-[#ff5d5d]", text: "text-[#ff8a8a]" },
-};
-
 export default function App() {
   const game = useSnakeGame();
   const [coarse, setCoarse] = useState(false);
@@ -36,21 +29,6 @@ export default function App() {
     mq.addEventListener("change", apply);
     return () => mq.removeEventListener("change", apply);
   }, []);
-
-  const hint = useMemo(() => {
-    switch (game.status) {
-      case "idle":
-        return coarse ? "Выберите сложность и нажмите «Играть»" : "Выберите сложность и нажмите Enter";
-      case "running":
-        return coarse ? "Свайпы по полю управляют змейкой" : "Стрелки / WASD — движение · Space — пауза · R — заново";
-      case "paused":
-        return coarse ? "Коснитесь поля, чтобы продолжить" : "Space или Esc — вернуться в игру";
-      case "over":
-        return coarse ? "Коснитесь поля для реванша" : "Enter — реванш · R — заново";
-    }
-  }, [game.status, coarse]);
-
-  const meta = STATUS_META[game.status];
 
   return (
     <div className="relative min-h-screen">
@@ -143,15 +121,6 @@ export default function App() {
                   onRevive={game.requestRevive}
                 />
               </div>
-
-              {/* нижняя строка */}
-              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
-                <span className={`inline-flex items-center gap-2 text-[12px] font-bold uppercase tracking-wider ${meta.text}`}>
-                  <span className={`h-2 w-2 rounded-full ${meta.dot}`} />
-                  {meta.label}
-                </span>
-                <span className="ml-auto text-[12px] font-medium text-[#5f8a75]">{hint}</span>
-              </div>
             </div>
 
             {/* сенсорный D-pad */}
@@ -196,12 +165,6 @@ export default function App() {
           </aside>
         </main>
 
-        <footer className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] font-medium text-[#4c7561]">
-          <span>Классика 1976 года — пересобрана на canvas и requestAnimationFrame</span>
-          <span className="font-display uppercase tracking-[0.2em]">
-            {game.difficulty.label} · ×{game.difficulty.mult} очков за яблоко
-          </span>
-        </footer>
       </div>
 
       {lbOpen && <LeaderboardModal onClose={() => setLbOpen(false)} />}
