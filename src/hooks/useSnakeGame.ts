@@ -51,7 +51,8 @@ interface Ring {
 
 interface Engine {
   snake: Vec[];
-  prev: Vec[];
+  /** след головы: клетки, которые голова уже прошла (P[0] — самая свежая) */
+  path: Vec[];
   dir: Vec;
   queue: Vec[];
   food: Vec;
@@ -102,7 +103,7 @@ export function useSnakeGame() {
 
   const g = useRef<Engine>({
     snake: [],
-    prev: [],
+    path: [],
     dir: { x: 1, y: 0 },
     queue: [],
     food: { x: 15, y: 10 },
@@ -218,7 +219,7 @@ export function useSnakeGame() {
       { x: 4, y: cy },
       { x: 3, y: cy },
     ];
-    s.prev = s.snake.map((p) => ({ ...p }));
+    s.path = s.snake.map((p) => ({ ...p }));
     s.dir = { x: 1, y: 0 };
     s.queue = [];
     s.score = 0;
@@ -291,7 +292,6 @@ export function useSnakeGame() {
 
   const step = useCallback(() => {
     const s = g.current;
-    s.prev = s.snake.map((p) => ({ ...p }));
     while (s.queue.length) {
       const d = s.queue.shift()!;
       if (d.x !== -s.dir.x || d.y !== -s.dir.y) {
@@ -309,6 +309,9 @@ export function useSnakeGame() {
       if (s.snake[i].x === nx && s.snake[i].y === ny) return die();
     }
     s.snake.unshift({ x: nx, y: ny });
+    s.path.unshift({ x: nx, y: ny });
+    // хвосту нужна история длиной с тело (+ запас на интерполяцию)
+    if (s.path.length > s.snake.length + 2) s.path.length = s.snake.length + 2;
     if (willEat) {
       s.eaten++;
       const pts = BASE_POINTS * diffRef.current.mult;
@@ -326,7 +329,7 @@ export function useSnakeGame() {
         text: `+${pts}`,
         color: "#ffd166",
       });
-      sfx.eat(s.eaten);
+      sfx.eat();
       placeFood();
       const base = diffRef.current.interval;
       s.tick = Math.max(base * 0.55, base - s.eaten * 2.4);
@@ -425,15 +428,30 @@ export function useSnakeGame() {
     ctx.ellipse(fgx + r * 0.42, fgy + bob - r * 1.18, r * 0.3, r * 0.15, -0.5, 0, Math.PI * 2);
     ctx.fill();
 
-    // змейка (интерполяция между тиками)
+    // змейка скользит по собственному следу: каждое звено повторяет маршрут
+    // головы с запаздыванием, поэтому на поворотах нет «ломающихся» стыков
     const a = s.status === "running" ? Math.min(1, s.acc / s.tick) : 1;
-    const pts = s.snake.map((p, i) => {
-      const f = s.prev[Math.min(i, s.prev.length - 1)] ?? p;
+    const n = s.snake.length;
+    const pathLen = s.path.length;
+    const pathPoint = (u: number) => {
+      const i0 = Math.min(Math.floor(u), pathLen - 1);
+      const f = u - Math.floor(u);
+      const pa = s.path[Math.min(i0, pathLen - 1)];
+      const pb = s.path[Math.min(i0 + 1, pathLen - 1)];
       return {
-        x: (f.x + (p.x - f.x) * a + 0.5) * cell,
-        y: (f.y + (p.y - f.y) * a + 0.5) * cell,
+        x: (pa.x + (pb.x - pa.x) * f + 0.5) * cell,
+        y: (pa.y + (pb.y - pa.y) * f + 0.5) * cell,
       };
-    });
+    };
+    const pts: { x: number; y: number }[] = [];
+    if (pathLen >= 2 && n >= 2) {
+      const u0 = 1 - a; // голова сейчас между path[1] и path[0]
+      const samples = Math.max(4, Math.ceil(n * 2.5));
+      for (let i = 0; i <= samples; i++) pts.push(pathPoint(u0 + ((n - 1) * i) / samples));
+    } else {
+      // страховка до первого тика
+      pts.push(...s.snake.map((p) => ({ x: (p.x + 0.5) * cell, y: (p.y + 0.5) * cell })));
+    }
     const dead = s.status === "over";
     if (pts.length > 1) {
       const head = pts[0];
@@ -458,7 +476,13 @@ export function useSnakeGame() {
       ctx.lineCap = "round";
       ctx.beginPath();
       ctx.moveTo(pts[0].x, pts[0].y);
-      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+      // сглаживание: дуги через середины отрезков — углы скругляются
+      for (let i = 1; i < pts.length - 1; i++) {
+        const mx = (pts[i].x + pts[i + 1].x) / 2;
+        const my = (pts[i].y + pts[i + 1].y) / 2;
+        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
       ctx.stroke();
       ctx.restore();
     }
@@ -714,7 +738,7 @@ export function useSnakeGame() {
       s.dir = { x: 1, y: 0 };
     }
     s.snake = cells.reverse(); // голова — последний добавленный сегмент
-    s.prev = s.snake.map((p) => ({ ...p }));
+    s.path = s.snake.map((p) => ({ ...p }));
     s.queue = [];
     s.acc = 0;
   }, []);

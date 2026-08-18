@@ -76,9 +76,9 @@ export const sfx = {
   resume() {
     tone(340, 0.08, "triangle", 0.035, 560);
   },
-  eat(step: number) {
-    const base = 500 + Math.min(step, 12) * 38;
-    tone(base, 0.09, "square", 0.045, base * 1.4);
+  eat() {
+    // постоянная высота — мягкий «поп» без нарастания тона
+    tone(640, 0.09, "square", 0.042, 840);
   },
   die() {
     tone(240, 0.42, "sawtooth", 0.06, 46);
