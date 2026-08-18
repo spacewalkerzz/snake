@@ -111,6 +111,7 @@ export default function App() {
                 score={game.score}
                 best={game.best}
                 len={game.len}
+                eaten={game.eaten}
                 difficulty={game.difficulty}
                 status={game.status}
                 soundOn={game.soundOn}

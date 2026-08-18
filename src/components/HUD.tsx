@@ -1,10 +1,11 @@
 import type { Difficulty, Status } from "../game/types";
-import { IconCrown, IconMuted, IconPause, IconPlay, IconRestart, IconRuler, IconSound } from "./Icons";
+import { IconBolt, IconCrown, IconMuted, IconPause, IconPlay, IconRestart, IconRuler, IconSound } from "./Icons";
 
 export function HUD({
   score,
   best,
   len,
+  eaten,
   difficulty,
   status,
   soundOn,
@@ -15,6 +16,7 @@ export function HUD({
   score: number;
   best: number;
   len: number;
+  eaten: number;
   difficulty: Difficulty;
   status: Status;
   soundOn: boolean;
@@ -24,6 +26,13 @@ export function HUD({
 }) {
   const pauseDisabled = status !== "running" && status !== "paused";
   const restartDisabled = status === "idle";
+
+  // темп = базовый интервал / текущий (каждое яблоко ускоряет игру)
+  const base = difficulty.interval;
+  const tickNow = Math.max(base * 0.55, base - eaten * 2.4);
+  const pace = base / tickNow;
+  const paceText = `×${pace.toFixed(2).replace(".", ",")}`;
+  const hot = pace >= 1.5;
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -44,6 +53,20 @@ export function HUD({
       </div>
 
       <div className="ml-auto flex items-center gap-2">
+        <span
+          key={paceText}
+          title="Скорость растёт с каждым яблоком — интервал шага сокращается до 55% базового"
+          className={`score-pop inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
+            hot
+              ? "border-[#ff5d5d]/50 bg-[#ff5d5d]/10 text-[#ff8a8a]"
+              : pace > 1.01
+                ? "border-[#fbbf24]/40 bg-[#fbbf24]/10 text-[#fbbf24]"
+                : "border-[#23503c] bg-[#0f2b20] text-[#8fb8a3]"
+          }`}
+        >
+          <IconBolt className={`h-3.5 w-3.5 ${hot ? "animate-pulse" : ""}`} />
+          Темп {paceText}
+        </span>
         <span className="hidden items-center gap-1.5 rounded-lg border border-[#23503c] bg-[#0f2b20] px-2.5 py-1.5 text-[11px] font-bold text-[#bfe3cd] sm:inline-flex">
           <IconRuler className="h-3.5 w-3.5 text-[#8be448]" />
           Длина {len}
