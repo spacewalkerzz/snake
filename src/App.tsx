@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { useSnakeGame } from "./hooks/useSnakeGame";
 import { HUD } from "./components/HUD";
 import { GameOverlay } from "./components/Overlays";
-import { BonusLegend, ControlsCard, DifficultyList, PanelHeading, SessionCard } from "./components/SidePanel";
+import { BonusLegend, ControlsCard, PanelHeading, SessionCard } from "./components/SidePanel";
 import { DPad } from "./components/DPad";
 import { EffectsBar } from "./components/EffectsBar";
 import { LeaderboardModal } from "./components/LeaderboardModal";
-import { IconApple, IconCrown, IconGoldApple, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
+import { IconCrown, IconGoldApple, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
 
 const FIREFLIES = [
   { left: "8%", top: "22%", size: 5, color: "#b8f34e", dur: 11, dx: "52px", dy: "-80px", op: 0.5, delay: 0 },
@@ -135,11 +135,6 @@ export default function App() {
 
           {/* боковая панель */}
           <aside className="flex flex-col gap-4">
-            <div className="panel rounded-2xl p-4">
-              <PanelHeading icon={<IconApple className="h-4 w-4" />}>Сложность</PanelHeading>
-              <DifficultyList value={game.difficultyKey} onChange={game.setDifficulty} bests={game.bests} />
-            </div>
-
             <div className="panel rounded-2xl p-4">
               <PanelHeading icon={<IconKeyboard className="h-4 w-4" />}>Управление</PanelHeading>
               {coarse ? (
