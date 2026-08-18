@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   BASE_POINTS,
+  BONUS_DEFS,
+  BONUS_DROP_CHANCE,
   COLS,
   ROWS,
+  SLOW_FACTOR,
+  SPEED_FACTOR,
   difficultyOf,
   tickFor,
+  type BonusKind,
   type Difficulty,
   type DifficultyKey,
+  type EffectKind,
   type SessionStats,
   type Status,
   type Vec,
@@ -69,10 +75,38 @@ interface Engine {
   flash: number;
   pw: number;
   dpr: number;
+  bonuses: BonusItem[];
+  effects: ActiveEffect[];
+  uiAcc: number;
+}
+
+interface BonusItem {
+  kind: BonusKind;
+  x: number;
+  y: number;
+  ttl: number;
+  total: number;
+}
+
+interface ActiveEffect {
+  kind: EffectKind;
+  ttl: number;
+  total: number;
 }
 
 const EAT_COLORS = ["#ffd166", "#ff6b6b", "#b8f34e", "#4ade80"];
 const DIE_COLORS = ["#ff5d5d", "#ffd166", "#b8f34e", "#f97316"];
+
+function speedFactor(effects: ActiveEffect[]): number {
+  let f = 1;
+  for (const e of effects) {
+    if (e.kind === "speed") f *= SPEED_FACTOR;
+    else if (e.kind === "slow") f *= SLOW_FACTOR;
+  }
+  return f;
+}
+
+const hasShield = (effects: ActiveEffect[]) => effects.some((e) => e.kind === "shield");
 
 function loadBest(key: DifficultyKey): number {
   try {
@@ -120,6 +154,9 @@ export function useSnakeGame() {
     flash: 0,
     pw: 0,
     dpr: 1,
+    bonuses: [],
+    effects: [],
+    uiAcc: 0,
   });
 
   const [difficultyKey, setDifficultyKey] = useState<DifficultyKey>(() => {
@@ -145,6 +182,8 @@ export function useSnakeGame() {
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [soundOn, setSoundOn] = useState(loadSoundPref);
   const [stats, setStats] = useState<SessionStats>({ games: 0, apples: 0, bestLen: 3 });
+  const [effectsUi, setEffectsUi] = useState<{ kind: EffectKind; ttl: number; total: number }[]>([]);
+  const lastEffectsKeyRef = useRef("");
 
   /* ---------- интеграция с игровой платформой ---------- */
 
@@ -232,6 +271,10 @@ export function useSnakeGame() {
     s.rings = [];
     s.shake = 0;
     s.flash = 0;
+    s.bonuses = [];
+    s.effects = [];
+    s.uiAcc = 0;
+    setEffectsUi([]);
     placeFood();
     setScore(0);
     setEaten(0);
@@ -267,6 +310,9 @@ export function useSnakeGame() {
     const head = s.snake[0] ?? { x: 10, y: 10 };
     burst(head.x + 0.5, head.y + 0.5, DIE_COLORS, 30, 4.6);
     sfx.die();
+    s.bonuses = [];
+    s.effects = [];
+    setEffectsUi([]);
     const d = diffRef.current;
     if (s.score > bestRef.current) {
       saveBest(d.key, s.score);
@@ -291,6 +337,37 @@ export function useSnakeGame() {
     }));
   }, [burst]);
 
+  // розыгрыш бонуса после обычного яблока (один бонус на поле)
+  const maybeSpawnBonus = useCallback(() => {
+    const s = g.current;
+    if (s.bonuses.length || Math.random() > BONUS_DROP_CHANCE) return;
+    const free: Vec[] = [];
+    for (let y = 0; y < ROWS; y++)
+      for (let x = 0; x < COLS; x++)
+        if (
+          !s.snake.some((p) => p.x === x && p.y === y) &&
+          !(s.food.x === x && s.food.y === y)
+        )
+          free.push({ x, y });
+    if (!free.length) return;
+    const avail = Object.values(BONUS_DEFS).filter(
+      (d) => !d.minLen || s.snake.length >= d.minLen
+    );
+    if (!avail.length) return;
+    const totalW = avail.reduce((sum, d) => sum + d.weight, 0);
+    let r = Math.random() * totalW;
+    let def = avail[0];
+    for (const d of avail) {
+      r -= d.weight;
+      if (r <= 0) {
+        def = d;
+        break;
+      }
+    }
+    const cell = free[Math.floor(Math.random() * free.length)];
+    s.bonuses.push({ kind: def.kind, x: cell.x, y: cell.y, ttl: def.life, total: def.life });
+  }, []);
+
   const step = useCallback(() => {
     const s = g.current;
     while (s.queue.length) {
@@ -301,16 +378,35 @@ export function useSnakeGame() {
       }
     }
     const head = s.snake[0];
-    const nx = head.x + s.dir.x;
-    const ny = head.y + s.dir.y;
-    if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) return die();
+    let nx = head.x + s.dir.x;
+    let ny = head.y + s.dir.y;
+    const shielded = hasShield(s.effects);
+    if (shielded) {
+      // щит: проходим сквозь стены — перенос на противоположный край
+      nx = (nx + COLS) % COLS;
+      ny = (ny + ROWS) % ROWS;
+    } else if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) {
+      return die();
+    }
     const willEat = nx === s.food.x && ny === s.food.y;
-    const limit = willEat ? s.snake.length : s.snake.length - 1;
-    for (let i = 0; i < limit; i++) {
-      if (s.snake[i].x === nx && s.snake[i].y === ny) return die();
+    const bonusIdx = s.bonuses.findIndex((b) => b.x === nx && b.y === ny);
+    const bonus = bonusIdx >= 0 ? s.bonuses[bonusIdx] : null;
+    const bonusDef = bonus ? BONUS_DEFS[bonus.kind] : null;
+    const growBy = (willEat ? 1 : 0) + (bonusDef ? bonusDef.growth : 0);
+    const limit = growBy > 0 ? s.snake.length : s.snake.length - 1;
+    if (!shielded) {
+      for (let i = 0; i < limit; i++) {
+        if (s.snake[i].x === nx && s.snake[i].y === ny) return die();
+      }
     }
     s.snake.unshift({ x: nx, y: ny });
     s.path.unshift({ x: nx, y: ny });
+    // общий учёт роста/укорачивания (хвост не короче 3 звеньев)
+    let pops = 1 - growBy;
+    while (pops > 0 && s.snake.length > 3) {
+      s.snake.pop();
+      pops--;
+    }
     // хвосту нужна история длиной с тело (+ запас на интерполяцию)
     if (s.path.length > s.snake.length + 2) s.path.length = s.snake.length + 2;
     if (willEat) {
@@ -333,10 +429,55 @@ export function useSnakeGame() {
       sfx.eat();
       placeFood();
       s.tick = tickFor(diffRef.current, s.eaten);
-    } else {
-      s.snake.pop();
+      maybeSpawnBonus();
     }
-  }, [burst, die, placeFood]);
+    if (bonus && bonusDef) {
+      const pts = bonusDef.points * diffRef.current.mult;
+      s.score += pts;
+      setScore(s.score);
+      setLen(s.snake.length);
+      s.bonuses.splice(bonusIdx, 1);
+      burst(nx + 0.5, ny + 0.5, [bonusDef.color, "#ffffff", "#ffd166"], 20, 3.8);
+      s.rings.push({ x: nx + 0.5, y: ny + 0.5, t: 0 });
+      s.floats.push({
+        x: nx + 0.5,
+        y: ny + 0.15,
+        life: 1,
+        max: 0.95,
+        text: `+${pts}`,
+        color: bonusDef.color,
+      });
+      if (bonusDef.growth < 0) {
+        s.floats.push({
+          x: nx + 0.5,
+          y: ny - 0.35,
+          life: 1,
+          max: 0.95,
+          text: `−${Math.abs(bonusDef.growth)} звена`,
+          color: bonusDef.color,
+        });
+      }
+      if (bonusDef.effect) {
+        s.effects = s.effects.filter((e) => e.kind !== bonusDef.effect!.kind);
+        s.effects.push({
+          kind: bonusDef.effect.kind,
+          ttl: bonusDef.effect.duration,
+          total: bonusDef.effect.duration,
+        });
+        const label =
+          bonusDef.effect.kind === "speed" ? "Турбо!" : bonusDef.effect.kind === "slow" ? "Замедление!" : "Щит!";
+        s.floats.push({
+          x: nx + 0.5,
+          y: ny - (bonusDef.growth < 0 ? 0.9 : 0.4),
+          life: 1,
+          max: 1,
+          text: label,
+          color: bonusDef.color,
+        });
+      }
+      sfx.bonus(bonusDef.kind);
+    }
+  }, [burst, die, placeFood, maybeSpawnBonus]);
 
   /* ---------- rendering ---------- */
 
@@ -428,9 +569,136 @@ export function useSnakeGame() {
     ctx.ellipse(fgx + r * 0.42, fgy + bob - r * 1.18, r * 0.3, r * 0.15, -0.5, 0, Math.PI * 2);
     ctx.fill();
 
+    // бонусные предметы: своя форма у каждого, мигают перед исчезновением
+    for (const b of s.bonuses) {
+      const def = BONUS_DEFS[b.kind];
+      const bx = (b.x + 0.5) * cell;
+      const by = (b.y + 0.5) * cell;
+      const blink = b.ttl < 1800 ? 0.35 + 0.65 * Math.abs(Math.sin(now / 85)) : 1;
+      const haloB = ctx.createRadialGradient(bx, by, 0, bx, by, cell * 2.1);
+      haloB.addColorStop(0, `${def.color}2b`);
+      haloB.addColorStop(1, `${def.color}00`);
+      ctx.fillStyle = haloB;
+      ctx.fillRect(bx - cell * 2.1, by - cell * 2.1, cell * 4.2, cell * 4.2);
+      ctx.save();
+      ctx.globalAlpha = blink;
+      const k = cell;
+      ctx.translate(bx, by + Math.sin(now / 420 + b.x * 1.7) * k * 0.05);
+      ctx.shadowColor = def.color;
+      ctx.shadowBlur = k * 0.4;
+      if (b.kind === "gold") {
+        const rr = k * 0.3 * (1 + Math.sin(now / 180) * 0.06);
+        const gg = ctx.createRadialGradient(-rr * 0.35, -rr * 0.4, rr * 0.15, 0, 0, rr);
+        gg.addColorStop(0, "#ffe9a3");
+        gg.addColorStop(0.5, "#fbbf24");
+        gg.addColorStop(1, "#b47b12");
+        ctx.fillStyle = gg;
+        ctx.beginPath();
+        ctx.arc(0, 0, rr, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = "#7a4a21";
+        ctx.lineWidth = Math.max(1.2, k * 0.05);
+        ctx.beginPath();
+        ctx.moveTo(0, -rr * 0.85);
+        ctx.lineTo(rr * 0.16, -rr * 1.25);
+        ctx.stroke();
+        ctx.fillStyle = "#fff8dc";
+        const sc = k * 0.06;
+        const sx = k * 0.24;
+        const sy = -k * 0.28;
+        ctx.beginPath();
+        ctx.moveTo(sx, sy - sc * 2);
+        ctx.lineTo(sx + sc * 0.6, sy - sc * 0.6);
+        ctx.lineTo(sx + sc * 2, sy);
+        ctx.lineTo(sx + sc * 0.6, sy + sc * 0.6);
+        ctx.lineTo(sx, sy + sc * 2);
+        ctx.lineTo(sx - sc * 0.6, sy + sc * 0.6);
+        ctx.lineTo(sx - sc * 2, sy);
+        ctx.lineTo(sx - sc * 0.6, sy - sc * 0.6);
+        ctx.closePath();
+        ctx.fill();
+      } else if (b.kind === "bolt") {
+        ctx.fillStyle = "rgba(255,225,77,0.16)";
+        ctx.beginPath();
+        ctx.arc(0, 0, k * 0.42, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#ffe14d";
+        ctx.beginPath();
+        ctx.moveTo(k * 0.1, -k * 0.32);
+        ctx.lineTo(-k * 0.16, k * 0.05);
+        ctx.lineTo(-k * 0.01, k * 0.05);
+        ctx.lineTo(-k * 0.1, k * 0.32);
+        ctx.lineTo(k * 0.17, -k * 0.06);
+        ctx.lineTo(k * 0.02, -k * 0.06);
+        ctx.closePath();
+        ctx.fill();
+      } else if (b.kind === "clock") {
+        ctx.strokeStyle = "#5eead4";
+        ctx.lineWidth = Math.max(1.5, k * 0.07);
+        ctx.beginPath();
+        ctx.arc(0, 0, k * 0.34, 0, Math.PI * 2);
+        ctx.stroke();
+        const ang = ((now % 1200) / 1200) * Math.PI * 2;
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.lineTo(Math.sin(ang) * k * 0.22, -Math.cos(ang) * k * 0.22);
+        ctx.moveTo(0, 0);
+        ctx.lineTo(k * 0.13, k * 0.09);
+        ctx.stroke();
+        ctx.fillStyle = "#5eead4";
+        ctx.beginPath();
+        ctx.arc(0, 0, k * 0.05, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (b.kind === "crystal") {
+        ctx.fillStyle = "#c084fc";
+        ctx.beginPath();
+        ctx.moveTo(0, -k * 0.38);
+        ctx.lineTo(k * 0.27, -k * 0.07);
+        ctx.lineTo(0, k * 0.4);
+        ctx.lineTo(-k * 0.27, -k * 0.07);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#e3c7ff";
+        ctx.beginPath();
+        ctx.moveTo(0, -k * 0.38);
+        ctx.lineTo(k * 0.27, -k * 0.07);
+        ctx.lineTo(-k * 0.27, -k * 0.07);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,255,255,0.65)";
+        ctx.lineWidth = Math.max(1, k * 0.03);
+        ctx.beginPath();
+        ctx.moveTo(0, -k * 0.38);
+        ctx.lineTo(0, k * 0.4);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = "#60a5fa";
+        ctx.beginPath();
+        ctx.moveTo(0, -k * 0.36);
+        ctx.lineTo(k * 0.3, -k * 0.22);
+        ctx.lineTo(k * 0.3, k * 0.04);
+        ctx.quadraticCurveTo(k * 0.3, k * 0.26, 0, k * 0.38);
+        ctx.quadraticCurveTo(-k * 0.3, k * 0.26, -k * 0.3, k * 0.04);
+        ctx.lineTo(-k * 0.3, -k * 0.22);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = "rgba(234,244,255,0.9)";
+        ctx.lineWidth = Math.max(1.2, k * 0.06);
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(-k * 0.12, 0);
+        ctx.lineTo(-k * 0.02, k * 0.1);
+        ctx.lineTo(k * 0.15, -k * 0.11);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     // змейка скользит по собственному следу: каждое звено повторяет маршрут
     // головы с запаздыванием, поэтому на поворотах нет «ломающихся» стыков
-    const a = s.status === "running" ? Math.min(1, s.acc / s.tick) : 1;
+    const effTick = s.tick / speedFactor(s.effects);
+    const a = s.status === "running" ? Math.min(1, s.acc / effTick) : 1;
     const n = s.snake.length;
     const pathLen = s.path.length;
     const pathPoint = (u: number) => {
@@ -438,9 +706,14 @@ export function useSnakeGame() {
       const f = u - Math.floor(u);
       const pa = s.path[Math.min(i0, pathLen - 1)];
       const pb = s.path[Math.min(i0 + 1, pathLen - 1)];
+      let dx = pb.x - pa.x;
+      let dy = pb.y - pa.y;
+      // шаг «сквозь стену» под щитом — это тоже одна клетка
+      if (Math.abs(dx) > 1) dx -= Math.sign(dx) * COLS;
+      if (Math.abs(dy) > 1) dy -= Math.sign(dy) * ROWS;
       return {
-        x: (pa.x + (pb.x - pa.x) * f + 0.5) * cell,
-        y: (pa.y + (pb.y - pa.y) * f + 0.5) * cell,
+        x: (pa.x + dx * f + 0.5) * cell,
+        y: (pa.y + dy * f + 0.5) * cell,
       };
     };
     const pts: { x: number; y: number }[] = [];
@@ -453,7 +726,47 @@ export function useSnakeGame() {
       pts.push(...s.snake.map((p) => ({ x: (p.x + 0.5) * cell, y: (p.y + 0.5) * cell })));
     }
     const dead = s.status === "over";
+
+    // контур тела; разрывы — там, где змейка проходит сквозь край поля
+    const trace = () => {
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      let prev = pts[0];
+      for (let i = 1; i < pts.length - 1; i++) {
+        const p = pts[i];
+        const q = pts[i + 1];
+        if (Math.hypot(p.x - prev.x, p.y - prev.y) > cell * 1.5) ctx.moveTo(p.x, p.y);
+        if (Math.hypot(q.x - p.x, q.y - p.y) > cell * 1.5) {
+          ctx.lineTo(p.x, p.y);
+          ctx.moveTo(q.x, q.y);
+        } else {
+          const mx = (p.x + q.x) / 2;
+          const my = (p.y + q.y) / 2;
+          ctx.quadraticCurveTo(p.x, p.y, mx, my);
+        }
+        prev = p;
+      }
+      const lp = pts[pts.length - 1];
+      if (Math.hypot(lp.x - prev.x, lp.y - prev.y) > cell * 1.5) ctx.moveTo(lp.x, lp.y);
+      ctx.lineTo(lp.x, lp.y);
+    };
+
     if (pts.length > 1) {
+      const shielded = hasShield(s.effects);
+      // аура щита — широкий пульсирующий полупрозрачный контур под телом
+      if (shielded && !dead) {
+        const sh = s.effects.find((e) => e.kind === "shield");
+        const fade = sh && sh.ttl < 1500 ? 0.3 + 0.7 * Math.abs(Math.sin(now / 90)) : 1;
+        ctx.save();
+        ctx.globalAlpha = (0.45 + 0.2 * Math.sin(now / 120)) * fade;
+        ctx.strokeStyle = "rgba(96,165,250,0.45)";
+        ctx.lineWidth = cell * 1.14;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        trace();
+        ctx.stroke();
+        ctx.restore();
+      }
       const head = pts[0];
       const tail = pts[pts.length - 1];
       const grad = ctx.createLinearGradient(head.x, head.y, tail.x, tail.y);
@@ -474,15 +787,7 @@ export function useSnakeGame() {
       ctx.lineWidth = cell * 0.72;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      // сглаживание: дуги через середины отрезков — углы скругляются
-      for (let i = 1; i < pts.length - 1; i++) {
-        const mx = (pts[i].x + pts[i + 1].x) / 2;
-        const my = (pts[i].y + pts[i + 1].y) / 2;
-        ctx.quadraticCurveTo(pts[i].x, pts[i].y, mx, my);
-      }
-      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+      trace();
       ctx.stroke();
       ctx.restore();
     }
@@ -587,11 +892,33 @@ export function useSnakeGame() {
       if (s.status === "running") {
         s.acc += dt;
         let guard = 0;
-        while (s.acc >= s.tick && guard < 4) {
-          s.acc -= s.tick;
+        while (guard < 4) {
+          const eff = s.tick / speedFactor(s.effects);
+          if (s.acc < eff) break;
+          s.acc -= eff;
           step();
           guard++;
           if (s.status !== "running") break;
+        }
+        // жизнь бонусов и эффектов тикает только во время игры
+        for (const b of s.bonuses) b.ttl -= dt;
+        s.bonuses = s.bonuses.filter((b) => b.ttl > 0);
+        for (const e of s.effects) e.ttl -= dt;
+        const hadEffects = s.effects.length > 0;
+        s.effects = s.effects.filter((e) => e.ttl > 0);
+        if (hadEffects || s.effects.length) {
+          s.uiAcc += dt;
+          if (s.uiAcc >= 120) {
+            s.uiAcc = 0;
+            const key = s.effects.map((e) => `${e.kind}:${Math.ceil(e.ttl / 250)}`).join("|");
+            if (key !== lastEffectsKeyRef.current) {
+              lastEffectsKeyRef.current = key;
+              setEffectsUi(s.effects.map((e) => ({ kind: e.kind, ttl: e.ttl, total: e.total })));
+            }
+          }
+        } else if (lastEffectsKeyRef.current !== "") {
+          lastEffectsKeyRef.current = "";
+          setEffectsUi([]);
         }
       }
       // затухания
@@ -741,6 +1068,9 @@ export function useSnakeGame() {
     s.path = s.snake.map((p) => ({ ...p }));
     s.queue = [];
     s.acc = 0;
+    s.effects = [];
+    s.bonuses = [];
+    setEffectsUi([]);
   }, []);
 
   const doRevive = useCallback(() => {
@@ -925,6 +1255,7 @@ export function useSnakeGame() {
     difficulty: diffRef.current,
     soundOn,
     stats,
+    effectsUi,
     sdkOn,
     reviveAvailable,
     reviveBusy,

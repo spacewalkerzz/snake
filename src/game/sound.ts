@@ -84,6 +84,24 @@ export const sfx = {
     tone(240, 0.42, "sawtooth", 0.06, 46);
     tone(120, 0.5, "square", 0.04, 38, 0.05);
   },
+  bonus(kind: "gold" | "bolt" | "clock" | "crystal" | "shield") {
+    if (kind === "gold") {
+      tone(880, 0.09, "triangle", 0.05);
+      tone(1175, 0.11, "triangle", 0.05, undefined, 0.07);
+      tone(1568, 0.16, "triangle", 0.045, undefined, 0.14);
+    } else if (kind === "bolt") {
+      tone(280, 0.16, "sawtooth", 0.04, 980);
+    } else if (kind === "clock") {
+      tone(720, 0.18, "sine", 0.05, 300);
+    } else if (kind === "crystal") {
+      tone(1400, 0.1, "triangle", 0.05, 1900);
+      tone(2100, 0.15, "sine", 0.03, undefined, 0.06);
+    } else {
+      tone(392, 0.2, "triangle", 0.05);
+      tone(523, 0.22, "triangle", 0.045, undefined, 0.05);
+      tone(659, 0.26, "triangle", 0.04, undefined, 0.1);
+    }
+  },
   record() {
     const notes = [523, 659, 784, 1047, 1319];
     notes.forEach((f, i) => tone(f, 0.16, "triangle", 0.05, undefined, i * 0.09));

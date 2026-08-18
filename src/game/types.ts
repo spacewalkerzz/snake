@@ -69,6 +69,91 @@ export function difficultyOf(key: DifficultyKey): Difficulty {
   return DIFFICULTIES.find((d) => d.key === key) ?? DIFFICULTIES[1];
 }
 
+/* ---------------- бонусы ---------------- */
+
+export type BonusKind = "gold" | "bolt" | "clock" | "crystal" | "shield";
+export type EffectKind = "speed" | "slow" | "shield";
+
+export const SPEED_FACTOR = 1.6;
+export const SLOW_FACTOR = 0.65;
+
+export interface BonusDef {
+  kind: BonusKind;
+  label: string;
+  hint: string;
+  /** базовые очки (до множителя сложности) */
+  points: number;
+  /** сколько мс бонус лежит на поле */
+  life: number;
+  /** изменение длины: 1 — рост, 0 — без роста, -4 — укорачивание */
+  growth: number;
+  effect?: { kind: EffectKind; duration: number };
+  weight: number;
+  color: string;
+  /** минимальная длина змейки, при которой бонус может выпасть */
+  minLen?: number;
+}
+
+export const BONUS_DEFS: Record<BonusKind, BonusDef> = {
+  gold: {
+    kind: "gold",
+    label: "Золотое яблоко",
+    hint: "+50 очков, исчезает через 6 с",
+    points: 50,
+    life: 6000,
+    growth: 1,
+    weight: 24,
+    color: "#fbbf24",
+  },
+  bolt: {
+    kind: "bolt",
+    label: "Турбо-ягода",
+    hint: "Скорость ×1,6 на 5 секунд",
+    points: 15,
+    life: 8000,
+    growth: 0,
+    effect: { kind: "speed", duration: 5000 },
+    weight: 24,
+    color: "#ffe14d",
+  },
+  clock: {
+    kind: "clock",
+    label: "Замедление",
+    hint: "Скорость ×0,65 на 6 секунд",
+    points: 15,
+    life: 8000,
+    growth: 0,
+    effect: { kind: "slow", duration: 6000 },
+    weight: 24,
+    color: "#5eead4",
+  },
+  crystal: {
+    kind: "crystal",
+    label: "Кристалл",
+    hint: "Съедает 4 звена хвоста",
+    points: 20,
+    life: 9000,
+    growth: -4,
+    weight: 16,
+    color: "#c084fc",
+    minLen: 10,
+  },
+  shield: {
+    kind: "shield",
+    label: "Щит",
+    hint: "Сквозь стены и хвост 6 секунд",
+    points: 25,
+    life: 8000,
+    growth: 0,
+    effect: { kind: "shield", duration: 6000 },
+    weight: 12,
+    color: "#60a5fa",
+  },
+};
+
+/** шанс появления бонуса после каждого обычного яблока */
+export const BONUS_DROP_CHANCE = 0.42;
+
 /**
  * Текущий интервал тика при съеденных `eaten` яблоках.
  * Мягкая корневая кривая: заметный разгон в начале партии,

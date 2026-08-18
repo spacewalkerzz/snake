@@ -114,8 +114,9 @@ export function GameOverlay({
           <h2 className="rise-in font-display text-4xl font-black leading-none tracking-tight text-[#eafff1] sm:text-5xl">
             ЗМЕЙ<span className="text-[#b8f34e]">КА</span>
           </h2>
-          <p className="rise-in-1 mt-3 max-w-[280px] text-sm leading-relaxed text-[#9cc4ae]">
-            Собирай яблоки, расти хвост и не врезайся в стены. Чем сложнее режим — тем дороже очки.
+          <p className="rise-in-1 mt-3 max-w-[300px] text-sm leading-relaxed text-[#9cc4ae]">
+            Собирай яблоки, расти хвост и не врезайся в стены. Лови бонусы — золото, турбо,
+            замедление, кристалл и щит: они исчезают за считанные секунды.
           </p>
           <div className="rise-in-2 mt-5 w-full">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#6f9c86]">Сложность</p>

@@ -2,10 +2,11 @@ import { useEffect, useState } from "react";
 import { useSnakeGame } from "./hooks/useSnakeGame";
 import { HUD } from "./components/HUD";
 import { GameOverlay } from "./components/Overlays";
-import { ControlsCard, DifficultyList, PanelHeading, SessionCard } from "./components/SidePanel";
+import { BonusLegend, ControlsCard, DifficultyList, PanelHeading, SessionCard } from "./components/SidePanel";
 import { DPad } from "./components/DPad";
+import { EffectsBar } from "./components/EffectsBar";
 import { LeaderboardModal } from "./components/LeaderboardModal";
-import { IconApple, IconCrown, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
+import { IconApple, IconCrown, IconGoldApple, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
 
 const FIREFLIES = [
   { left: "8%", top: "22%", size: 5, color: "#b8f34e", dur: 11, dx: "52px", dy: "-80px", op: 0.5, delay: 0 },
@@ -101,6 +102,7 @@ export default function App() {
                 className="board-touch relative mt-3 aspect-square w-full overflow-hidden rounded-[22px] border border-[#1b3a2b] bg-[#0a1f17] shadow-[inset_0_0_60px_rgba(0,0,0,0.5)]"
               >
                 <canvas ref={game.canvasRef} className="absolute inset-0 h-full w-full" />
+                <EffectsBar effects={game.effectsUi} />
                 <GameOverlay
                   status={game.status}
                   score={game.score}
@@ -153,6 +155,11 @@ export default function App() {
               ) : (
                 <ControlsCard />
               )}
+            </div>
+
+            <div className="panel rounded-2xl p-4">
+              <PanelHeading icon={<IconGoldApple className="h-4 w-4" />}>Бонусы</PanelHeading>
+              <BonusLegend />
             </div>
 
             <div className="panel rounded-2xl p-4">

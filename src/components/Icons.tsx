@@ -140,3 +140,50 @@ export function IconKeyboard({ className, strokeWidth = 2 }: IconProps) {
     </svg>
   );
 }
+
+export function IconGoldApple({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <path d="M12 6.5c-.4-1.6.5-3.3 2.2-3.8" fill="none" stroke="#7a4a21" strokeWidth="1.8" strokeLinecap="round" />
+      <path d="M14.4 4.6c1.9-.3 3 .7 3.2 2-1.6.5-2.9-.3-3.2-2Z" fill="#4ade80" />
+      <path
+        d="M12 8.2c-1-.9-2.4-1.3-3.8-.9C5.4 8 3.6 10.6 4.2 14c.6 3.4 3 6.4 5.4 6.4 1 0 1.7-.5 2.4-.5s1.4.5 2.4.5c2.4 0 4.8-3 5.4-6.4.6-3.4-1.2-6-4-6.7-1.4-.4-2.8 0-3.8.9Z"
+        fill="#fbbf24"
+      />
+      <ellipse cx="9" cy="11.4" rx="1.3" ry="0.9" fill="rgba(255,255,255,0.6)" transform="rotate(-24 9 11.4)" />
+      <path d="m16.2 10.2.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z" fill="#fff3c4" />
+    </svg>
+  );
+}
+
+export function IconClock({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={base(className)} aria-hidden>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.2 1.8" />
+    </svg>
+  );
+}
+
+export function IconCrystal({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <path d="M12 2.5 19 9l-7 12.5L5 9l7-6.5Z" fill="#c084fc" />
+      <path d="M12 2.5 19 9H5l7-6.5Z" fill="#e3c7ff" />
+      <path d="M12 2.5 14.6 9 12 21.5 9.4 9 12 2.5Z" fill="#a855f7" opacity="0.55" />
+    </svg>
+  );
+}
+
+export function IconShield({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <path
+        d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6l8-3Z"
+        fill="#60a5fa"
+      />
+      <path d="M12 2.5 20 5.5v6c0 5-3.4 8.6-8 10V2.5Z" fill="#3b82f6" />
+      <path d="m8.6 11.6 2.3 2.3 4.5-4.6" fill="none" stroke="#eaf4ff" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
