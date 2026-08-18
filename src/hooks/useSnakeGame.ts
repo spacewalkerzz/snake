@@ -13,8 +13,10 @@ import {
   type Difficulty,
   type DifficultyKey,
   type EffectKind,
+  type ObstacleMode,
   type Status,
   type Vec,
+  type WorldConfig,
 } from "../game/types";
 import { sfx } from "../game/sound";
 import {
@@ -77,6 +79,13 @@ interface Engine {
   bonuses: BonusItem[];
   effects: ActiveEffect[];
   uiAcc: number;
+  blocked: Set<string>;
+  blockedCells: Vec[];
+  obstacleStyle: "stone" | "maze" | null;
+  patrol: Set<string>;
+  movers: Mover[];
+  portal: { a: Vec; b: Vec } | null;
+  enemies: Enemy[];
 }
 
 interface BonusItem {
@@ -106,6 +115,203 @@ function speedFactor(effects: ActiveEffect[]): number {
 }
 
 const hasShield = (effects: ActiveEffect[]) => effects.some((e) => e.kind === "shield");
+
+/* ---------- препятствия, порталы, враги ---------- */
+
+interface Mover {
+  cells: Vec[];
+  i: number;
+  d: 1 | -1;
+}
+
+interface Enemy {
+  cells: Vec[];
+  path: Vec[];
+  dir: Vec;
+  dead: boolean;
+  respawnIn: number;
+}
+
+const DIRS: Vec[] = [
+  { x: 1, y: 0 },
+  { x: -1, y: 0 },
+  { x: 0, y: 1 },
+  { x: 0, y: -1 },
+];
+
+const cellKey = (x: number, y: number) => `${x},${y}`;
+
+function mazeCells(): Vec[] {
+  const cells: Vec[] = [];
+  const h = (y: number, x0: number, x1: number) => {
+    for (let x = x0; x <= x1; x++) cells.push({ x, y });
+  };
+  const v = (x: number, y0: number, y1: number) => {
+    for (let y = y0; y <= y1; y++) cells.push({ x, y });
+  };
+  h(4, 3, 8);
+  h(4, 12, 17);
+  h(16, 3, 8);
+  h(16, 12, 17);
+  v(4, 7, 9);
+  v(16, 7, 9);
+  v(4, 11, 13);
+  v(16, 11, 13);
+  h(7, 8, 12);
+  h(13, 8, 12);
+  v(10, 2, 3);
+  v(10, 17, 18);
+  return cells;
+}
+
+function moverDefs(): Vec[][] {
+  const h = (y: number, x0: number, x1: number) => {
+    const arr: Vec[] = [];
+    for (let x = x0; x <= x1; x++) arr.push({ x, y });
+    return arr;
+  };
+  const v = (x: number, y0: number, y1: number) => {
+    const arr: Vec[] = [];
+    for (let y = y0; y <= y1; y++) arr.push({ x, y });
+    return arr;
+  };
+  return [h(5, 3, 17), h(15, 3, 17), v(10, 6, 14)];
+}
+
+interface WorldLike {
+  blocked: Set<string>;
+  patrol: Set<string>;
+  movers: Mover[];
+  portal: { a: Vec; b: Vec } | null;
+  enemies: Enemy[];
+  snake: Vec[];
+  food: Vec;
+}
+
+const moverAt = (s: WorldLike, x: number, y: number) =>
+  s.movers.some((m) => m.cells[m.i].x === x && m.cells[m.i].y === y);
+
+function portalTarget(s: WorldLike, x: number, y: number): Vec | null {
+  if (!s.portal) return null;
+  const { a, b } = s.portal;
+  if (a.x === x && a.y === y) return b;
+  if (b.x === x && b.y === y) return a;
+  return null;
+}
+
+const inSpawnBox = (x: number, y: number) => x >= 1 && x <= 8 && y >= 8 && y <= 12;
+
+function cellTaken(s: WorldLike, x: number, y: number) {
+  return (
+    s.blocked.has(cellKey(x, y)) ||
+    s.patrol.has(cellKey(x, y)) ||
+    (s.portal !== null &&
+      ((s.portal.a.x === x && s.portal.a.y === y) || (s.portal.b.x === x && s.portal.b.y === y))) ||
+    s.enemies.some((e) => !e.dead && e.cells.some((c) => c.x === x && c.y === y)) ||
+    s.snake.some((c) => c.x === x && c.y === y)
+  );
+}
+
+/** ИИ врага: жадно к еде, но смотрит на свободу манёвра */
+function aiChoose(s: WorldLike, e: Enemy): Vec | null {
+  const opts = DIRS.filter((d) => e.cells.length < 2 || !(d.x === -e.dir.x && d.y === -e.dir.y));
+  let best: Vec | null = null;
+  let bestScore = -Infinity;
+  for (const d of opts) {
+    let nx = e.cells[0].x + d.x;
+    let ny = e.cells[0].y + d.y;
+    const tp = portalTarget(s, nx, ny);
+    if (tp) {
+      nx = tp.x;
+      ny = tp.y;
+    }
+    let score: number;
+    const deadly =
+      nx < 0 ||
+      ny < 0 ||
+      nx >= COLS ||
+      ny >= ROWS ||
+      s.blocked.has(cellKey(nx, ny)) ||
+      moverAt(s, nx, ny) ||
+      s.enemies.some((o) => o !== e && !o.dead && o.cells.some((c) => c.x === nx && c.y === ny)) ||
+      e.cells.some((c) => c.x === nx && c.y === ny) ||
+      s.snake.some((c) => c.x === nx && c.y === ny);
+    if (deadly) {
+      score = -1e6 + Math.random();
+    } else {
+      const dist = Math.abs(nx - s.food.x) + Math.abs(ny - s.food.y);
+      let open = 0;
+      for (const d2 of DIRS) {
+        const x2 = nx + d2.x;
+        const y2 = ny + d2.y;
+        if (x2 < 0 || y2 < 0 || x2 >= COLS || y2 >= ROWS) continue;
+        if (s.blocked.has(cellKey(x2, y2)) || moverAt(s, x2, y2)) continue;
+        open++;
+      }
+      score =
+        -dist * 2 +
+        open * 2.6 +
+        (d.x === e.dir.x && d.y === e.dir.y ? 1.3 : 0) +
+        Math.random() * 1.8;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = d;
+    }
+  }
+  return bestScore < -1e5 ? null : best;
+}
+
+/** ищет свободный горизонтальный коридор ≥5 клеток вдали от игрока */
+function findEnemyRun(s: WorldLike): Vec[] | null {
+  const head = s.snake[0] ?? { x: 5, y: 10 };
+  const candidates: Vec[][] = [];
+  for (let y = 0; y < ROWS; y++) {
+    let run: Vec[] = [];
+    for (let x = 0; x <= COLS; x++) {
+      const free = x < COLS && !cellTaken(s, x, y);
+      if (free) run.push({ x, y });
+      if (!free || x === COLS) {
+        if (run.length >= 5) {
+          const start = run[0];
+          const dist = Math.abs(start.x + 2 - head.x) + Math.abs(start.y - head.y);
+          if (dist >= 6) candidates.push(run);
+        }
+        run = [];
+      }
+    }
+  }
+  if (!candidates.length) return null;
+  return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+function spawnEnemyAt(s: WorldLike, e: Enemy): boolean {
+  const run = findEnemyRun(s);
+  if (!run) return false;
+  const cells = run.slice(0, 4).map((p) => ({ ...p }));
+  e.cells = cells;
+  e.path = cells.map((p) => ({ ...p }));
+  e.dir = { x: 1, y: 0 };
+  e.dead = false;
+  return true;
+}
+
+function burstInto(s: { particles: Particle[] }, cx: number, cy: number, colors: string[], count: number, power: number) {
+  for (let i = 0; i < count; i++) {
+    const ang = Math.random() * Math.PI * 2;
+    const sp = (0.4 + Math.random() * 0.9) * power;
+    s.particles.push({
+      x: cx,
+      y: cy,
+      vx: Math.cos(ang) * sp,
+      vy: Math.sin(ang) * sp,
+      life: 1,
+      max: 0.5 + Math.random() * 0.5,
+      size: 2 + Math.random() * 3.2,
+      color: colors[Math.floor(Math.random() * colors.length)],
+    });
+  }
+}
 
 function loadBest(key: DifficultyKey): number {
   try {
@@ -156,7 +362,47 @@ export function useSnakeGame() {
     bonuses: [],
     effects: [],
     uiAcc: 0,
+    blocked: new Set(),
+    blockedCells: [],
+    obstacleStyle: null,
+    patrol: new Set(),
+    movers: [],
+    portal: null,
+    enemies: [],
   });
+
+  /* ---------- настройки мира (препятствия, враги, порталы) ---------- */
+
+  const [worldCfg, setWorldCfgState] = useState<WorldConfig>(() => {
+    try {
+      const raw = localStorage.getItem("snake.world");
+      if (raw) {
+        const p = JSON.parse(raw) as Partial<WorldConfig>;
+        return {
+          obstacleMode:
+            p.obstacleMode && ["none", "stones", "maze", "movers"].includes(p.obstacleMode)
+              ? (p.obstacleMode as ObstacleMode)
+              : "none",
+          enemiesOn: p.enemiesOn === true,
+          portalsOn: p.portalsOn === true,
+        };
+      }
+    } catch { /* noop */ }
+    return { obstacleMode: "none", enemiesOn: false, portalsOn: false };
+  });
+  const worldCfgRef = useRef(worldCfg);
+
+  const applyWorldCfg = useCallback((patch: Partial<WorldConfig>) => {
+    const next = { ...worldCfgRef.current, ...patch };
+    worldCfgRef.current = next;
+    setWorldCfgState(next);
+    try {
+      localStorage.setItem("snake.world", JSON.stringify(next));
+    } catch { /* noop */ }
+    if (g.current.status === "idle") resetFieldRef.current();
+  }, []);
+
+  const resetFieldRef = useRef<() => void>(() => undefined);
 
   const [difficultyKey, setDifficultyKey] = useState<DifficultyKey>(() => {
     try {
@@ -243,10 +489,112 @@ export function useSnakeGame() {
     const free: Vec[] = [];
     for (let y = 0; y < ROWS; y++)
       for (let x = 0; x < COLS; x++)
-        if (!s.snake.some((p) => p.x === x && p.y === y)) free.push({ x, y });
+        if (!cellTaken(s, x, y)) free.push({ x, y });
     s.food = free.length
       ? free[Math.floor(Math.random() * free.length)]
       : { x: 0, y: 0 };
+  }, []);
+
+  /** собирает мир по настройкам: препятствия, порталы, враги */
+  const buildWorld = useCallback(() => {
+    const s = g.current;
+    const cfg = worldCfgRef.current;
+    s.blocked = new Set();
+    s.blockedCells = [];
+    s.obstacleStyle = null;
+    s.patrol = new Set();
+    s.movers = [];
+    s.portal = null;
+    s.enemies = [];
+    const addBlock = (x: number, y: number) => {
+      const k = cellKey(x, y);
+      if (!s.blocked.has(k)) {
+        s.blocked.add(k);
+        s.blockedCells.push({ x, y });
+      }
+    };
+    if (cfg.obstacleMode === "stones") {
+      s.obstacleStyle = "stone";
+      let placed = 0;
+      let tries = 0;
+      while (placed < 10 && tries < 500) {
+        tries++;
+        const x = 1 + Math.floor(Math.random() * (COLS - 2));
+        const y = 1 + Math.floor(Math.random() * (ROWS - 2));
+        if (inSpawnBox(x, y)) continue;
+        if (s.blocked.has(cellKey(x, y))) continue;
+        if (s.blockedCells.some((c) => Math.abs(c.x - x) <= 1 && Math.abs(c.y - y) <= 1)) continue;
+        addBlock(x, y);
+        placed++;
+      }
+    } else if (cfg.obstacleMode === "maze") {
+      s.obstacleStyle = "maze";
+      for (const c of mazeCells()) addBlock(c.x, c.y);
+    } else if (cfg.obstacleMode === "movers") {
+      moverDefs().forEach((cells, idx) => {
+        for (const c of cells) s.patrol.add(cellKey(c.x, c.y));
+        s.movers.push({
+          cells,
+          i: idx === 1 ? Math.floor(cells.length / 2) : 0,
+          d: idx === 2 ? -1 : 1,
+        });
+      });
+    }
+    // порталы — пара далёких друг от друга норок с чистыми выходами
+    if (cfg.portalsOn) {
+      const cand: Vec[] = [];
+      for (let y = 1; y < ROWS - 1; y++)
+        for (let x = 1; x < COLS - 1; x++) {
+          if (s.blocked.has(cellKey(x, y)) || s.patrol.has(cellKey(x, y)) || inSpawnBox(x, y)) continue;
+          const ok = DIRS.every((d) => {
+            const nx = x + d.x;
+            const ny = y + d.y;
+            return (
+              nx >= 0 && ny >= 0 && nx < COLS && ny < ROWS &&
+              !s.blocked.has(cellKey(nx, ny)) && !s.patrol.has(cellKey(nx, ny))
+            );
+          });
+          if (ok) cand.push({ x, y });
+        }
+      for (let i = cand.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cand[i], cand[j]] = [cand[j], cand[i]];
+      }
+      let done = false;
+      for (const a of cand) {
+        if (done) break;
+        for (const b of cand) {
+          if (a === b) continue;
+          if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 10) {
+            s.portal = { a, b };
+            done = true;
+            break;
+          }
+        }
+      }
+    }
+    // враги — ИИ-змейки, число зависит от сложности
+    if (cfg.enemiesOn) {
+      const count = diffRef.current.enemies;
+      for (let i = 0; i < count; i++) {
+        const e: Enemy = { cells: [], path: [], dir: { x: 1, y: 0 }, dead: false, respawnIn: 0 };
+        if (!spawnEnemyAt(s, e)) break;
+        s.enemies.push(e);
+      }
+    }
+  }, []);
+
+  const killEnemy = useCallback((s: Engine, e: Enemy) => {
+    e.dead = true;
+    e.respawnIn = 3500;
+    const h = e.cells[0];
+    burstInto(s, h.x + 0.5, h.y + 0.5, ["#ff7a45", "#ffab85", "#ffd166"], 22, 3.6);
+    s.rings.push({ x: h.x + 0.5, y: h.y + 0.5, t: 0 });
+    const pts = 30 * diffRef.current.mult;
+    s.score += pts;
+    setScore(s.score);
+    s.floats.push({ x: h.x + 0.5, y: h.y + 0.2, life: 1, max: 0.9, text: `+${pts}`, color: "#ffab85" });
+    sfx.bonus("crystal");
   }, []);
 
   const resetField = useCallback(() => {
@@ -273,11 +621,12 @@ export function useSnakeGame() {
     s.effects = [];
     s.uiAcc = 0;
     setEffectsUi([]);
+    buildWorld();
     placeFood();
     setScore(0);
     setEaten(0);
     setLen(3);
-  }, [placeFood]);
+  }, [placeFood, buildWorld]);
 
   const burst = useCallback((cx: number, cy: number, colors: string[], count: number, power: number) => {
     const s = g.current;
@@ -330,6 +679,8 @@ export function useSnakeGame() {
     setReviveAvailable(true); // предложить продолжить за просмотр ролика
   }, [burst]);
 
+  resetFieldRef.current = resetField;
+
   // розыгрыш бонуса после обычного яблока (один бонус на поле)
   const maybeSpawnBonus = useCallback(() => {
     const s = g.current;
@@ -337,10 +688,7 @@ export function useSnakeGame() {
     const free: Vec[] = [];
     for (let y = 0; y < ROWS; y++)
       for (let x = 0; x < COLS; x++)
-        if (
-          !s.snake.some((p) => p.x === x && p.y === y) &&
-          !(s.food.x === x && s.food.y === y)
-        )
+        if (!cellTaken(s, x, y) && !(s.food.x === x && s.food.y === y))
           free.push({ x, y });
     if (!free.length) return;
     const avail = Object.values(BONUS_DEFS).filter(
@@ -363,6 +711,20 @@ export function useSnakeGame() {
 
   const step = useCallback(() => {
     const s = g.current;
+    // движущиеся блоки: патрулируют маршрут и давят всех на своём пути
+    for (const m of s.movers) {
+      let ni = m.i + m.d;
+      if (ni < 0 || ni >= m.cells.length) {
+        m.d = (m.d * -1) as 1 | -1;
+        ni = m.i + m.d;
+      }
+      m.i = ni;
+      const c = m.cells[m.i];
+      if (!hasShield(s.effects) && s.snake[0].x === c.x && s.snake[0].y === c.y) return die();
+      for (const e of s.enemies) {
+        if (!e.dead && e.cells[0].x === c.x && e.cells[0].y === c.y) killEnemy(s, e);
+      }
+    }
     while (s.queue.length) {
       const d = s.queue.shift()!;
       if (d.x !== -s.dir.x || d.y !== -s.dir.y) {
@@ -381,6 +743,16 @@ export function useSnakeGame() {
     } else if (nx < 0 || ny < 0 || nx >= COLS || ny >= ROWS) {
       return die();
     }
+    // портал: влетели в одну норку — вылетели из другой
+    const tp = portalTarget(s, nx, ny);
+    if (tp) {
+      nx = tp.x;
+      ny = tp.y;
+    }
+    if (!shielded && s.blocked.has(cellKey(nx, ny))) return die();
+    if (!shielded && moverAt(s, nx, ny)) return die();
+    if (!shielded && s.enemies.some((e) => !e.dead && e.cells.some((c) => c.x === nx && c.y === ny)))
+      return die();
     const willEat = nx === s.food.x && ny === s.food.y;
     const bonusIdx = s.bonuses.findIndex((b) => b.x === nx && b.y === ny);
     const bonus = bonusIdx >= 0 ? s.bonuses[bonusIdx] : null;
@@ -470,7 +842,40 @@ export function useSnakeGame() {
       }
       sfx.bonus(bonusDef.kind);
     }
-  }, [burst, die, placeFood, maybeSpawnBonus]);
+    // враги: выбирают ход, едят, гибнут и освобождают место
+    for (const e of s.enemies) {
+      if (e.dead) continue;
+      const d = aiChoose(s, e);
+      if (!d) {
+        killEnemy(s, e);
+        continue;
+      }
+      e.dir = d;
+      let ex = e.cells[0].x + d.x;
+      let ey = e.cells[0].y + d.y;
+      const etp = portalTarget(s, ex, ey);
+      if (etp) {
+        ex = etp.x;
+        ey = etp.y;
+      }
+      // мир изменился после хода игрока — страховочная проверка
+      const deadly =
+        ex < 0 || ey < 0 || ex >= COLS || ey >= ROWS ||
+        s.blocked.has(cellKey(ex, ey)) ||
+        moverAt(s, ex, ey) ||
+        s.snake.some((c) => c.x === ex && c.y === ey) ||
+        s.enemies.some((o) => o !== e && !o.dead && o.cells.some((c) => c.x === ex && c.y === ey));
+      if (deadly) {
+        killEnemy(s, e);
+        continue;
+      }
+      e.cells.unshift({ x: ex, y: ey });
+      e.path.unshift({ x: ex, y: ey });
+      e.cells.pop();
+      if (e.path.length > e.cells.length + 2) e.path.length = e.cells.length + 2;
+      if (ex === s.food.x && ey === s.food.y) placeFood();
+    }
+  }, [burst, die, placeFood, maybeSpawnBonus, killEnemy]);
 
   /* ---------- rendering ---------- */
 
@@ -519,6 +924,34 @@ export function useSnakeGame() {
       ctx.lineTo(W, i * cell);
     }
     ctx.stroke();
+
+    // парные порталы — вращающиеся воронки
+    if (s.portal) {
+      const t = now / 1000;
+      for (const end of [s.portal.a, s.portal.b]) {
+        const cx = (end.x + 0.5) * cell;
+        const cyy = (end.y + 0.5) * cell;
+        const pg = ctx.createRadialGradient(cx, cyy, 0, cx, cyy, cell * 1.7);
+        pg.addColorStop(0, "rgba(167,139,250,0.3)");
+        pg.addColorStop(1, "rgba(167,139,250,0)");
+        ctx.fillStyle = pg;
+        ctx.fillRect(cx - cell * 1.7, cyy - cell * 1.7, cell * 3.4, cell * 3.4);
+        ctx.fillStyle = "#070a18";
+        ctx.beginPath();
+        ctx.arc(cx, cyy, cell * 0.3, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.lineWidth = Math.max(1.5, cell * 0.07);
+        ctx.lineCap = "round";
+        ctx.strokeStyle = "#22d3ee";
+        ctx.beginPath();
+        ctx.arc(cx, cyy, cell * 0.38, t * 2.4, t * 2.4 + 4.1);
+        ctx.stroke();
+        ctx.strokeStyle = "#a78bfa";
+        ctx.beginPath();
+        ctx.arc(cx, cyy, cell * 0.27, -t * 3, -t * 3 + 3.4);
+        ctx.stroke();
+      }
+    }
 
     // мягкое свечение вокруг еды
     const fgx = (s.food.x + 0.5) * cell;
@@ -702,8 +1135,11 @@ export function useSnakeGame() {
       let dx = pb.x - pa.x;
       let dy = pb.y - pa.y;
       // шаг «сквозь стену» под щитом — это тоже одна клетка
-      if (Math.abs(dx) > 1) dx -= Math.sign(dx) * COLS;
-      if (Math.abs(dy) > 1) dy -= Math.sign(dy) * ROWS;
+      if (Math.abs(dx) === COLS - 1) dx -= Math.sign(dx) * COLS;
+      if (Math.abs(dy) === ROWS - 1) dy -= Math.sign(dy) * ROWS;
+      // портал — мгновенный прыжок, без протяжки через всё поле
+      if (Math.abs(dx) > 1 || Math.abs(dy) > 1)
+        return { x: (pb.x + 0.5) * cell, y: (pb.y + 0.5) * cell };
       return {
         x: (pa.x + dx * f + 0.5) * cell,
         y: (pa.y + dy * f + 0.5) * cell,
@@ -718,16 +1154,17 @@ export function useSnakeGame() {
       // страховка до первого тика
       pts.push(...s.snake.map((p) => ({ x: (p.x + 0.5) * cell, y: (p.y + 0.5) * cell })));
     }
+
     const dead = s.status === "over";
 
-    // контур тела; разрывы — там, где змейка проходит сквозь край поля
-    const trace = () => {
+    // контур тела; разрывы — там, где змейка проходит сквозь край поля или портал
+    const trace = (arr: { x: number; y: number }[]) => {
       ctx.beginPath();
-      ctx.moveTo(pts[0].x, pts[0].y);
-      let prev = pts[0];
-      for (let i = 1; i < pts.length - 1; i++) {
-        const p = pts[i];
-        const q = pts[i + 1];
+      ctx.moveTo(arr[0].x, arr[0].y);
+      let prev = arr[0];
+      for (let i = 1; i < arr.length - 1; i++) {
+        const p = arr[i];
+        const q = arr[i + 1];
         if (Math.hypot(p.x - prev.x, p.y - prev.y) > cell * 1.5) ctx.moveTo(p.x, p.y);
         if (Math.hypot(q.x - p.x, q.y - p.y) > cell * 1.5) {
           ctx.lineTo(p.x, p.y);
@@ -739,10 +1176,153 @@ export function useSnakeGame() {
         }
         prev = p;
       }
-      const lp = pts[pts.length - 1];
+      const lp = arr[arr.length - 1];
       if (Math.hypot(lp.x - prev.x, lp.y - prev.y) > cell * 1.5) ctx.moveTo(lp.x, lp.y);
       ctx.lineTo(lp.x, lp.y);
     };
+
+    // камни и стены лабиринта
+    for (const c of s.blockedCells) {
+      const x0 = (c.x + 0.07) * cell;
+      const y0 = (c.y + 0.07) * cell;
+      const w = cell * 0.86;
+      const sg = ctx.createLinearGradient(x0, y0, x0 + w, y0 + w);
+      sg.addColorStop(0, "#6d8577");
+      sg.addColorStop(1, "#38483e");
+      ctx.fillStyle = sg;
+      ctx.beginPath();
+      ctx.roundRect(x0, y0, w, w, cell * 0.16);
+      ctx.fill();
+      ctx.strokeStyle = "rgba(10,20,15,0.8)";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(255,255,255,0.13)";
+      ctx.beginPath();
+      ctx.moveTo(x0 + cell * 0.16, y0 + cell * 0.1);
+      ctx.lineTo(x0 + w - cell * 0.16, y0 + cell * 0.1);
+      ctx.stroke();
+      ctx.strokeStyle = s.obstacleStyle === "maze" ? "rgba(10,20,15,0.55)" : "rgba(10,20,15,0.4)";
+      ctx.beginPath();
+      if (s.obstacleStyle === "maze") {
+        ctx.moveTo(x0 + w * 0.12, y0 + w * 0.5);
+        ctx.lineTo(x0 + w * 0.88, y0 + w * 0.5);
+        ctx.moveTo(x0 + w * 0.5, y0 + cell * 0.1);
+        ctx.lineTo(x0 + w * 0.5, y0 + w * 0.5);
+      } else {
+        ctx.moveTo(x0 + w * 0.25, y0 + w * 0.3);
+        ctx.lineTo(x0 + w * 0.45, y0 + w * 0.55);
+        ctx.lineTo(x0 + w * 0.38, y0 + w * 0.78);
+      }
+      ctx.stroke();
+    }
+
+    // движущиеся блоки: направляющие и сами блоки
+    if (s.movers.length) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255,159,67,0.09)";
+      ctx.lineWidth = cell * 0.55;
+      ctx.lineCap = "round";
+      for (const m of s.movers) {
+        const lc = m.cells[m.cells.length - 1];
+        ctx.beginPath();
+        ctx.moveTo((m.cells[0].x + 0.5) * cell, (m.cells[0].y + 0.5) * cell);
+        ctx.lineTo((lc.x + 0.5) * cell, (lc.y + 0.5) * cell);
+        ctx.stroke();
+      }
+      ctx.restore();
+      for (const m of s.movers) {
+        const cur = m.cells[m.i];
+        const nxt = m.cells[m.i + m.d] ?? cur;
+        const px = (cur.x + (nxt.x - cur.x) * a + 0.5) * cell;
+        const py = (cur.y + (nxt.y - cur.y) * a + 0.5) * cell;
+        const w2 = cell * 0.78 * (1 + Math.sin(now / 170 + m.i) * 0.04);
+        ctx.save();
+        ctx.shadowColor = "rgba(255,140,50,0.55)";
+        ctx.shadowBlur = cell * 0.4;
+        const mg = ctx.createLinearGradient(px - w2 / 2, py - w2 / 2, px + w2 / 2, py + w2 / 2);
+        mg.addColorStop(0, "#ffb45e");
+        mg.addColorStop(1, "#d94f16");
+        ctx.fillStyle = mg;
+        ctx.beginPath();
+        ctx.roundRect(px - w2 / 2, py - w2 / 2, w2, w2, cell * 0.16);
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255,209,102,0.75)";
+        ctx.lineWidth = Math.max(1.2, cell * 0.05);
+        ctx.stroke();
+        ctx.clip();
+        ctx.strokeStyle = "rgba(90,30,5,0.4)";
+        ctx.lineWidth = cell * 0.11;
+        ctx.beginPath();
+        ctx.moveTo(px - w2, py + w2 * 0.6);
+        ctx.lineTo(px + w2 * 0.6, py - w2);
+        ctx.moveTo(px - w2 * 0.4, py + w2);
+        ctx.lineTo(px + w2, py - w2 * 0.4);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // вражеские ИИ-змейки
+    for (const e of s.enemies) {
+      if (e.dead || e.path.length < 2) continue;
+      const eN = e.cells.length;
+      const ePathLen = e.path.length;
+      const ePoint = (u: number) => {
+        const i0 = Math.min(Math.floor(u), ePathLen - 1);
+        const f = u - Math.floor(u);
+        const pa = e.path[Math.min(i0, ePathLen - 1)];
+        const pb = e.path[Math.min(i0 + 1, ePathLen - 1)];
+        let dx = pb.x - pa.x;
+        let dy = pb.y - pa.y;
+        if (Math.abs(dx) === COLS - 1) dx -= Math.sign(dx) * COLS;
+        if (Math.abs(dy) === ROWS - 1) dy -= Math.sign(dy) * ROWS;
+        if (Math.abs(dx) > 1 || Math.abs(dy) > 1)
+          return { x: (pb.x + 0.5) * cell, y: (pb.y + 0.5) * cell };
+        return { x: (pa.x + dx * f + 0.5) * cell, y: (pa.y + dy * f + 0.5) * cell };
+      };
+      const ePts: { x: number; y: number }[] = [];
+      const u0 = 1 - a;
+      const samples = Math.max(4, Math.ceil(eN * 2.5));
+      for (let i = 0; i <= samples; i++) ePts.push(ePoint(u0 + ((eN - 1) * i) / samples));
+      if (ePts.length > 1) {
+        const eg = ctx.createLinearGradient(
+          ePts[0].x, ePts[0].y, ePts[ePts.length - 1].x, ePts[ePts.length - 1].y
+        );
+        eg.addColorStop(0, "#ffab85");
+        eg.addColorStop(0.4, "#ff7a45");
+        eg.addColorStop(1, "#8a2a10");
+        ctx.save();
+        ctx.shadowColor = "rgba(255,110,60,0.35)";
+        ctx.shadowBlur = cell * 0.35;
+        ctx.strokeStyle = eg;
+        ctx.lineWidth = cell * 0.62;
+        ctx.lineJoin = "round";
+        ctx.lineCap = "round";
+        trace(ePts);
+        ctx.stroke();
+        ctx.restore();
+      }
+      const eh = ePts[0];
+      ctx.fillStyle = "#ffab85";
+      ctx.beginPath();
+      ctx.arc(eh.x, eh.y, cell * 0.36, 0, Math.PI * 2);
+      ctx.fill();
+      const ed = e.dir;
+      const eex = -ed.y;
+      const eey = ed.x;
+      for (const sgn of [1, -1]) {
+        const cxp = eh.x + ed.x * cell * 0.1 + eex * cell * 0.15 * sgn;
+        const cyp = eh.y + ed.y * cell * 0.1 + eey * cell * 0.15 * sgn;
+        ctx.fillStyle = "#fff5ee";
+        ctx.beginPath();
+        ctx.arc(cxp, cyp, cell * 0.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#7a1f0e";
+        ctx.beginPath();
+        ctx.arc(cxp + ed.x * cell * 0.04, cyp + ed.y * cell * 0.04, cell * 0.05, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
 
     if (pts.length > 1) {
       const shielded = hasShield(s.effects);
@@ -756,7 +1336,7 @@ export function useSnakeGame() {
         ctx.lineWidth = cell * 1.14;
         ctx.lineJoin = "round";
         ctx.lineCap = "round";
-        trace();
+        trace(pts);
         ctx.stroke();
         ctx.restore();
       }
@@ -780,7 +1360,7 @@ export function useSnakeGame() {
       ctx.lineWidth = cell * 0.72;
       ctx.lineJoin = "round";
       ctx.lineCap = "round";
-      trace();
+      trace(pts);
       ctx.stroke();
       ctx.restore();
     }
@@ -912,6 +1492,12 @@ export function useSnakeGame() {
         } else if (lastEffectsKeyRef.current !== "") {
           lastEffectsKeyRef.current = "";
           setEffectsUi([]);
+        }
+        // погибшие враги возвращаются через несколько секунд
+        for (const e of s.enemies) {
+          if (!e.dead) continue;
+          e.respawnIn -= dt;
+          if (e.respawnIn <= 0 && !spawnEnemyAt(s, e)) e.respawnIn = 1500;
         }
       }
       // затухания
@@ -1251,6 +1837,8 @@ export function useSnakeGame() {
     sdkOn,
     reviveAvailable,
     reviveBusy,
+    worldCfg,
+    applyWorldCfg,
     start,
     restart,
     togglePause,

@@ -18,6 +18,23 @@ export interface Difficulty {
   accel: number;
   /** минимальный интервал = interval × minRatio (предел скорости) */
   minRatio: number;
+  /** число ИИ-змейок при включённых врагах */
+  enemies: number;
+}
+
+export type ObstacleMode = "none" | "stones" | "maze" | "movers";
+
+export const OBSTACLE_MODES: { key: ObstacleMode; label: string }[] = [
+  { key: "none", label: "Без" },
+  { key: "stones", label: "Камни" },
+  { key: "maze", label: "Лабиринт" },
+  { key: "movers", label: "Блоки" },
+];
+
+export interface WorldConfig {
+  obstacleMode: ObstacleMode;
+  enemiesOn: boolean;
+  portalsOn: boolean;
 }
 
 export const DIFFICULTIES: Difficulty[] = [
@@ -30,6 +47,7 @@ export const DIFFICULTIES: Difficulty[] = [
     dots: 1,
     accel: 0.05,
     minRatio: 0.72,
+    enemies: 1,
   },
   {
     key: "medium",
@@ -40,6 +58,7 @@ export const DIFFICULTIES: Difficulty[] = [
     dots: 2,
     accel: 0.055,
     minRatio: 0.73,
+    enemies: 2,
   },
   {
     key: "hard",
@@ -50,6 +69,7 @@ export const DIFFICULTIES: Difficulty[] = [
     dots: 3,
     accel: 0.05,
     minRatio: 0.75,
+    enemies: 3,
   },
 ];
 

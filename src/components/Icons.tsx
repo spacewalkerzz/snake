@@ -175,6 +175,59 @@ export function IconCrystal({ className }: IconProps) {
   );
 }
 
+export function IconWall({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <rect x="2.5" y="4" width="19" height="16" rx="2" fill="#5b6f63" />
+      <path d="M2.5 9.3h19M2.5 14.6h19M8 4v5.3M15 4v5.3M5 9.3v5.3M12 9.3v5.3M19 9.3v5.3M8 14.6V20M15 14.6V20" stroke="#2f3d35" strokeWidth="1.4" />
+      <rect x="2.5" y="4" width="19" height="3" rx="2" fill="#748c7d" />
+    </svg>
+  );
+}
+
+export function IconMover({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <path d="M3 12h18" stroke="#e2571b" strokeWidth="1.6" strokeLinecap="round" strokeDasharray="1 3.4" />
+      <path d="m5.5 9.5-3 2.5 3 2.5" fill="none" stroke="#ff9f43" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path d="m18.5 9.5 3 2.5-3 2.5" fill="none" stroke="#ff9f43" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <rect x="8" y="8" width="8" height="8" rx="1.8" fill="#ff9f43" />
+      <path d="m9.6 14.4 4.8-4.8M9.6 11.2l1.6-1.6M12.8 14.4l1.6-1.6" stroke="#7a2f0e" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconPortal({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <circle cx="8" cy="12" r="5.2" fill="none" stroke="#22d3ee" strokeWidth="1.8" strokeDasharray="6 3" strokeLinecap="round" />
+      <circle cx="8" cy="12" r="2.2" fill="#062a33" stroke="#67e8f9" strokeWidth="1" />
+      <circle cx="17" cy="12" r="4.2" fill="none" stroke="#a78bfa" strokeWidth="1.8" strokeDasharray="5 3" strokeLinecap="round" />
+      <circle cx="17" cy="12" r="1.7" fill="#201533" stroke="#c4b5fd" strokeWidth="1" />
+      <path d="M10.6 10.4c1.2-.9 2.6-1 3.9-.3" fill="none" stroke="#8be9f9" strokeWidth="1.2" strokeLinecap="round" />
+      <path d="M13.5 14.2c-1 .5-2.1.5-3 .1" fill="none" stroke="#c4b5fd" strokeWidth="1.2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export function IconFoe({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <path
+        d="M5 17.5c0-3.2 2.6-4.6 5.7-4.6h3.6c2.4 0 4-1.2 4-3s-1.6-3-4-3H9"
+        fill="none"
+        stroke="#ff7a45"
+        strokeWidth="4.4"
+        strokeLinecap="round"
+      />
+      <circle cx="18.6" cy="17.5" r="4" fill="#ffab85" />
+      <circle cx="17.3" cy="16.4" r="0.95" fill="#7a1f0e" />
+      <circle cx="20.1" cy="16.4" r="0.95" fill="#7a1f0e" />
+      <path d="m17 14.6 1.3.9M20.4 14.6l-1.3.9" stroke="#7a1f0e" strokeWidth="1" strokeLinecap="round" />
+    </svg>
+  );
+}
+
 export function IconShield({ className }: IconProps) {
   return (
     <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>

@@ -1,5 +1,43 @@
-import { DIFFICULTIES, type DifficultyKey, type Status } from "../game/types";
-import { IconApple, IconCrown, IconPause, IconPlay, IconRestart } from "./Icons";
+import { DIFFICULTIES, OBSTACLE_MODES, type DifficultyKey, type ObstacleMode, type Status, type WorldConfig } from "../game/types";
+import { IconApple, IconCrown, IconFoe, IconPause, IconPlay, IconPortal, IconRestart } from "./Icons";
+
+function WorldToggle({
+  on,
+  onClick,
+  icon,
+  label,
+  accent,
+}: {
+  on: boolean;
+  onClick: () => void;
+  icon: React.ReactNode;
+  label: string;
+  accent: string;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      aria-pressed={on}
+      className={`btn-press flex flex-1 items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left outline-none focus-visible:ring-2 focus-visible:ring-[#b8f34e]/60 ${
+        on ? "bg-[#123326]" : "border-[#23503c] bg-[#0f2b20]/80 hover:bg-[#123326]"
+      }`}
+      style={on ? { borderColor: accent } : undefined}
+    >
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="shrink-0" style={{ color: on ? accent : "#6f9c86" }}>{icon}</span>
+        <span className={`truncate text-[12px] font-extrabold ${on ? "text-[#eafff1]" : "text-[#8fb8a3]"}`}>{label}</span>
+      </span>
+      <span
+        className={`relative h-5 w-9 shrink-0 rounded-full border transition-colors ${on ? "" : "border-[#2b5a44] bg-[#0c2118]"}`}
+        style={on ? { backgroundColor: accent, borderColor: accent } : undefined}
+      >
+        <span
+          className={`absolute top-0.5 h-3.5 w-3.5 rounded-full bg-[#eafff1] shadow transition-all ${on ? "left-[18px]" : "left-0.5"}`}
+        />
+      </span>
+    </button>
+  );
+}
 
 export function DifficultyPicker({
   value,
@@ -82,6 +120,8 @@ export function GameOverlay({
   reviveAvailable,
   reviveBusy,
   onRevive,
+  worldCfg,
+  onWorldCfg,
 }: {
   status: Status;
   score: number;
@@ -100,6 +140,8 @@ export function GameOverlay({
   reviveAvailable: boolean;
   reviveBusy: boolean;
   onRevive: () => void;
+  worldCfg: WorldConfig;
+  onWorldCfg: (patch: Partial<WorldConfig>) => void;
 }) {
   if (status === "running") return null;
 
@@ -121,6 +163,45 @@ export function GameOverlay({
           <div className="rise-in-2 mt-5 w-full">
             <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#6f9c86]">Сложность</p>
             <DifficultyPicker value={difficultyKey} onChange={onDifficulty} bests={bests} />
+          </div>
+          <div className="rise-in-2 mt-4 w-full">
+            <p className="mb-2 text-[11px] font-bold uppercase tracking-[0.2em] text-[#6f9c86]">Препятствия</p>
+            <div className="grid grid-cols-4 gap-1.5" role="radiogroup" aria-label="Препятствия">
+              {OBSTACLE_MODES.map((m) => {
+                const active = worldCfg.obstacleMode === m.key;
+                return (
+                  <button
+                    key={m.key}
+                    role="radio"
+                    aria-checked={active}
+                    onClick={() => onWorldCfg({ obstacleMode: m.key as ObstacleMode })}
+                    className={`btn-press rounded-lg border px-1 py-2 font-display text-[10px] font-bold uppercase tracking-wide outline-none focus-visible:ring-2 focus-visible:ring-[#b8f34e]/60 ${
+                      active
+                        ? "border-[#ff9f43]/70 bg-[#ff9f43] text-[#3a1c05] shadow-[0_6px_22px_-8px_rgba(255,159,67,0.55)]"
+                        : "border-[#23503c] bg-[#0f2b20]/80 text-[#8fb8a3] hover:border-[#3a7a5c] hover:bg-[#123326]"
+                    }`}
+                  >
+                    {m.label}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <WorldToggle
+                on={worldCfg.enemiesOn}
+                onClick={() => onWorldCfg({ enemiesOn: !worldCfg.enemiesOn })}
+                icon={<IconFoe className="h-4 w-4" />}
+                label="Враги-змейки"
+                accent="#ff7a45"
+              />
+              <WorldToggle
+                on={worldCfg.portalsOn}
+                onClick={() => onWorldCfg({ portalsOn: !worldCfg.portalsOn })}
+                icon={<IconPortal className="h-4 w-4" />}
+                label="Порталы"
+                accent="#a78bfa"
+              />
+            </div>
           </div>
           <button
             onClick={onStart}
