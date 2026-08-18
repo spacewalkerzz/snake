@@ -59,12 +59,6 @@ export const BASE_POINTS = 10;
 
 export type Status = "idle" | "running" | "paused" | "over";
 
-export interface SessionStats {
-  games: number;
-  apples: number;
-  bestLen: number;
-}
-
 export function difficultyOf(key: DifficultyKey): Difficulty {
   return DIFFICULTIES.find((d) => d.key === key) ?? DIFFICULTIES[1];
 }

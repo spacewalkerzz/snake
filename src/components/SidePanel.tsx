@@ -1,4 +1,4 @@
-import { BONUS_DEFS, type BonusKind, type SessionStats } from "../game/types";
+import { BONUS_DEFS, type BonusKind } from "../game/types";
 import { IconBolt, IconClock, IconCrystal, IconGoldApple, IconShield } from "./Icons";
 
 const BONUS_ORDER: BonusKind[] = ["gold", "bolt", "clock", "crystal", "shield"];
@@ -64,24 +64,6 @@ export function ControlsCard() {
       <KeyRow keys={["R"]} label="перезапуск" />
       <KeyRow keys={["Esc"]} label="пауза" />
     </ul>
-  );
-}
-
-export function SessionCard({ stats }: { stats: SessionStats }) {
-  const items = [
-    { label: "Игр", value: String(stats.games) },
-    { label: "Яблок", value: String(stats.apples) },
-    { label: "Макс. длина", value: String(stats.bestLen) },
-  ];
-  return (
-    <div className="grid grid-cols-3 gap-2">
-      {items.map((it) => (
-        <div key={it.label} className="rounded-xl border border-[#1e3f30] bg-[#0c2118]/70 px-2 py-3 text-center">
-          <p className="font-display text-xl font-black leading-none text-[#b8f34e]">{it.value}</p>
-          <p className="mt-1.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#6f9c86]">{it.label}</p>
-        </div>
-      ))}
-    </div>
   );
 }
 

@@ -13,7 +13,6 @@ import {
   type Difficulty,
   type DifficultyKey,
   type EffectKind,
-  type SessionStats,
   type Status,
   type Vec,
 } from "../game/types";
@@ -181,7 +180,6 @@ export function useSnakeGame() {
   }));
   const [isNewRecord, setIsNewRecord] = useState(false);
   const [soundOn, setSoundOn] = useState(loadSoundPref);
-  const [stats, setStats] = useState<SessionStats>({ games: 0, apples: 0, bestLen: 3 });
   const [effectsUi, setEffectsUi] = useState<{ kind: EffectKind; ttl: number; total: number }[]>([]);
   const lastEffectsKeyRef = useRef("");
 
@@ -330,11 +328,6 @@ export function useSnakeGame() {
     if (s.score > 0) void submitScore(s.score); // онлайн-лидерборд
     completedRef.current += 1;
     setReviveAvailable(true); // предложить продолжить за просмотр ролика
-    setStats((st) => ({
-      games: st.games + 1,
-      apples: st.apples + s.eaten,
-      bestLen: Math.max(st.bestLen, s.snake.length),
-    }));
   }, [burst]);
 
   // розыгрыш бонуса после обычного яблока (один бонус на поле)
@@ -1254,7 +1247,6 @@ export function useSnakeGame() {
     difficultyKey,
     difficulty: diffRef.current,
     soundOn,
-    stats,
     effectsUi,
     sdkOn,
     reviveAvailable,

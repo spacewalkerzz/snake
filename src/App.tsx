@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useSnakeGame } from "./hooks/useSnakeGame";
 import { HUD } from "./components/HUD";
 import { GameOverlay } from "./components/Overlays";
-import { BonusLegend, ControlsCard, PanelHeading, SessionCard } from "./components/SidePanel";
+import { BonusLegend, ControlsCard, PanelHeading } from "./components/SidePanel";
 import { DPad } from "./components/DPad";
 import { EffectsBar } from "./components/EffectsBar";
 import { LeaderboardModal } from "./components/LeaderboardModal";
@@ -155,14 +155,6 @@ export default function App() {
             <div className="panel rounded-2xl p-4">
               <PanelHeading icon={<IconGoldApple className="h-4 w-4" />}>Бонусы</PanelHeading>
               <BonusLegend />
-            </div>
-
-            <div className="panel rounded-2xl p-4">
-              <PanelHeading icon={<IconCrown className="h-4 w-4" />}>Сессия</PanelHeading>
-              <SessionCard stats={game.stats} />
-              <p className="mt-3 text-[11px] leading-relaxed text-[#5f8a75]">
-                Рекорды каждого режима хранятся в этом браузере — никто не побьёт их без вашего ведома.
-              </p>
             </div>
           </aside>
         </main>
