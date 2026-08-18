@@ -4,6 +4,7 @@ import { HUD } from "./components/HUD";
 import { GameOverlay } from "./components/Overlays";
 import { ControlsCard, DifficultyList, PanelHeading, SessionCard } from "./components/SidePanel";
 import { DPad } from "./components/DPad";
+import { LeaderboardModal } from "./components/LeaderboardModal";
 import { IconApple, IconCrown, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
 
 const FIREFLIES = [
@@ -26,6 +27,7 @@ const STATUS_META: Record<string, { label: string; dot: string; text: string }> 
 export default function App() {
   const game = useSnakeGame();
   const [coarse, setCoarse] = useState(false);
+  const [lbOpen, setLbOpen] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia("(pointer: coarse)");
@@ -134,6 +136,11 @@ export default function App() {
                   onResume={game.togglePause}
                   onRestart={game.restart}
                   onMenu={game.toMenu}
+                  onLeaderboard={() => setLbOpen(true)}
+                  sdkOn={game.sdkOn}
+                  reviveAvailable={game.reviveAvailable}
+                  reviveBusy={game.reviveBusy}
+                  onRevive={game.requestRevive}
                 />
               </div>
 
@@ -197,6 +204,7 @@ export default function App() {
         </footer>
       </div>
 
+      {lbOpen && <LeaderboardModal onClose={() => setLbOpen(false)} />}
     </div>
   );
 }

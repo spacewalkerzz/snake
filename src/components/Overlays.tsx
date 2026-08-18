@@ -77,6 +77,11 @@ export function GameOverlay({
   onResume,
   onRestart,
   onMenu,
+  onLeaderboard,
+  sdkOn,
+  reviveAvailable,
+  reviveBusy,
+  onRevive,
 }: {
   status: Status;
   score: number;
@@ -90,6 +95,11 @@ export function GameOverlay({
   onResume: () => void;
   onRestart: () => void;
   onMenu: () => void;
+  onLeaderboard: () => void;
+  sdkOn: boolean;
+  reviveAvailable: boolean;
+  reviveBusy: boolean;
+  onRevive: () => void;
 }) {
   if (status === "running") return null;
 
@@ -117,6 +127,13 @@ export function GameOverlay({
           >
             <IconPlay className="h-4 w-4" />
             Играть
+          </button>
+          <button
+            onClick={onLeaderboard}
+            className="btn-press rise-in-3 mt-2.5 inline-flex w-full max-w-[260px] items-center justify-center gap-2 rounded-xl border border-[#fbbf24]/35 bg-[#2b2008]/40 px-6 py-3 font-display text-[11px] font-bold uppercase tracking-widest text-[#fbbf24] hover:bg-[#2b2008]/70"
+          >
+            <IconCrown className="h-4 w-4" />
+            Таблица рекордов
           </button>
           <div className="rise-in-3 mt-5 hidden flex-wrap items-center justify-center gap-x-4 gap-y-2 sm:flex">
             <Hint>
@@ -205,6 +222,32 @@ export function GameOverlay({
           <p className="rise-in-2 mt-3 text-sm text-[#9cc4ae]">
             Съедено яблок: <span className="font-bold text-[#ff8a7a]">{eaten}</span>
           </p>
+          {sdkOn && reviveAvailable && (
+            <button
+              onClick={onRevive}
+              disabled={reviveBusy}
+              className={`play-glow btn-press rise-in-2 mt-5 flex w-full flex-col items-center justify-center rounded-xl bg-gradient-to-b from-[#ffd166] to-[#f5a623] px-6 py-3 text-[#3a2503] ${
+                reviveBusy ? "cursor-wait opacity-80" : ""
+              }`}
+            >
+              <span className="flex items-center gap-2 font-display text-xs font-bold uppercase tracking-widest">
+                {reviveBusy ? (
+                  <>
+                    <span className="h-4 w-4 animate-spin rounded-full border-2 border-[#3a2503]/30 border-t-[#3a2503]" />
+                    Загружаем…
+                  </>
+                ) : (
+                  <>
+                    <IconPlay className="h-4 w-4" />
+                    Продолжить игру
+                  </>
+                )}
+              </span>
+              <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.14em] opacity-75">
+                короткий ролик · 1 раз за игру
+              </span>
+            </button>
+          )}
           <div className="rise-in-2 mt-5 flex w-full flex-col gap-2.5 sm:flex-row">
             <button
               onClick={onRestart}

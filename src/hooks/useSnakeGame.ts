@@ -11,6 +11,17 @@ import {
   type Vec,
 } from "../game/types";
 import { sfx } from "../game/sound";
+import {
+  cloudGetBests,
+  cloudSaveBests,
+  gameplayStart,
+  gameplayStop,
+  initYaSdk,
+  loadingReady,
+  showInterstitial,
+  showRewarded,
+  submitScore,
+} from "../game/yandex";
 
 interface Particle {
   x: number;
@@ -133,12 +144,58 @@ export function useSnakeGame() {
   const [soundOn, setSoundOn] = useState(loadSoundPref);
   const [stats, setStats] = useState<SessionStats>({ games: 0, apples: 0, bestLen: 3 });
 
+  /* ---------- интеграция с игровой платформой ---------- */
+
+  const [sdkOn, setSdkOn] = useState(false);
+  const [reviveAvailable, setReviveAvailable] = useState(false);
+  const [reviveBusy, setReviveBusy] = useState(false);
+  const bestsRef = useRef(bests);
+  const completedRef = useRef(0); // счётчик завершённых забегов для полноэкранной рекламы
+
   useEffect(() => {
     sfx.setEnabled(soundOn);
     try {
       localStorage.setItem("snake.sound", soundOn ? "1" : "0");
     } catch { /* noop */ }
   }, [soundOn]);
+
+  useEffect(() => {
+    bestsRef.current = bests;
+  }, [bests]);
+
+  // Инициализация SDK, сигнал «игра готова», слияние облачных рекордов
+  useEffect(() => {
+    let alive = true;
+    void initYaSdk().then((ok) => {
+      if (!alive) return;
+      setSdkOn(ok);
+      if (!ok) return;
+      loadingReady();
+      void cloudGetBests().then((cloud) => {
+        if (!alive || !cloud) return;
+        const merged = { ...bestsRef.current };
+        (Object.keys(merged) as DifficultyKey[]).forEach((k) => {
+          merged[k] = Math.max(merged[k], Number(cloud[k]) || 0);
+          saveBest(k, merged[k]);
+        });
+        bestsRef.current = merged;
+        setBests(merged);
+        bestRef.current = merged[diffRef.current.key];
+        setBest(bestRef.current);
+      });
+    });
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Сигналы начала/конца геймплея (платформа не показывает рекламу поверх игры)
+  useEffect(() => {
+    if (status === "running") gameplayStart();
+    else gameplayStop();
+  }, [status]);
+
+  useEffect(() => () => gameplayStop(), []);
 
   /* ---------- helpers ---------- */
 
@@ -213,12 +270,18 @@ export function useSnakeGame() {
       saveBest(d.key, s.score);
       bestRef.current = s.score;
       setBest(s.score);
-      setBests((b) => ({ ...b, [d.key]: s.score }));
+      const nextBests = { ...bestsRef.current, [d.key]: s.score };
+      bestsRef.current = nextBests;
+      setBests(nextBests);
+      void cloudSaveBests(nextBests); // облачное сохранение в профиле игрока
       setIsNewRecord(true);
       setTimeout(() => sfx.record(), 380);
     } else {
       setIsNewRecord(false);
     }
+    if (s.score > 0) void submitScore(s.score); // онлайн-лидерборд
+    completedRef.current += 1;
+    setReviveAvailable(true); // предложить продолжить за просмотр ролика
     setStats((st) => ({
       games: st.games + 1,
       apples: st.apples + s.eaten,
@@ -562,6 +625,8 @@ export function useSnakeGame() {
     g.current.status = "running";
     setStatus("running");
     setIsNewRecord(false);
+    setReviveAvailable(false);
+    setReviveBusy(false);
     sfx.start();
   }, [resetField]);
 
@@ -587,9 +652,97 @@ export function useSnakeGame() {
     s.status = "idle";
     setStatus("idle");
     setIsNewRecord(false);
+    setReviveAvailable(false);
+    setReviveBusy(false);
     resetField();
     sfx.click();
+    // полноэкранная реклама вне геймплея — каждый 3-й завершённый забег
+    if (completedRef.current > 0 && completedRef.current % 3 === 0) {
+      window.setTimeout(() => showInterstitial(), 400);
+    }
   }, [resetField]);
+
+  /* ---------- продолжение игры за rewarded-ролик ---------- */
+
+  const respawnSnake = useCallback((keepLen: number) => {
+    const s = g.current;
+    const occupied = new Set(s.snake.map((p) => `${p.x},${p.y}`));
+    const isFree = (x: number, y: number) =>
+      x >= 0 && y >= 0 && x < COLS && y < ROWS && !occupied.has(`${x},${y}`);
+
+    interface Run { x: number; y: number; len: number; horiz: boolean }
+    const runs: Run[] = [];
+    for (let y = 0; y < ROWS; y++) {
+      let start = -1;
+      for (let x = 0; x <= COLS; x++) {
+        const free = x < COLS && isFree(x, y);
+        if (free && start === -1) start = x;
+        if (!free && start !== -1) {
+          runs.push({ x: start, y, len: x - start, horiz: true });
+          start = -1;
+        }
+      }
+    }
+    for (let x = 0; x < COLS; x++) {
+      let start = -1;
+      for (let y = 0; y <= ROWS; y++) {
+        const free = y < ROWS && isFree(x, y);
+        if (free && start === -1) start = y;
+        if (!free && start !== -1) {
+          runs.push({ x, y: start, len: y - start, horiz: false });
+          start = -1;
+        }
+      }
+    }
+    runs.sort((a, b) => b.len - a.len);
+    const run = runs[0];
+    // если идеального коридора нет — начинаем новую жизнь с коротким хвостом
+    const useLen = run ? Math.min(keepLen, Math.max(3, run.len - 1)) : 3;
+    const cells: Vec[] = [];
+    if (run && run.len >= 4) {
+      for (let i = 0; i < useLen; i++) {
+        cells.push(
+          run.horiz
+            ? { x: run.x + i, y: run.y }
+            : { x: run.x, y: run.y + i }
+        );
+      }
+      s.dir = run.horiz ? { x: 1, y: 0 } : { x: 0, y: 1 };
+    } else {
+      const cy = Math.floor(ROWS / 2);
+      for (let i = 0; i < 3; i++) cells.push({ x: 5 - i, y: cy });
+      s.dir = { x: 1, y: 0 };
+    }
+    s.snake = cells.reverse(); // голова — последний добавленный сегмент
+    s.prev = s.snake.map((p) => ({ ...p }));
+    s.queue = [];
+    s.acc = 0;
+  }, []);
+
+  const doRevive = useCallback(() => {
+    const s = g.current;
+    setReviveBusy(false);
+    setReviveAvailable(false);
+    respawnSnake(s.snake.length);
+    placeFood();
+    s.rings.push({ x: s.snake[0].x + 0.5, y: s.snake[0].y + 0.5, t: 0 });
+    burst(s.snake[0].x + 0.5, s.snake[0].y + 0.5, ["#b8f34e", "#d4ff5e", "#4ade80"], 26, 3.8);
+    setLen(s.snake.length);
+    s.status = "running";
+    setStatus("running");
+    sfx.start();
+  }, [respawnSnake, placeFood, burst]);
+
+  const requestRevive = useCallback(() => {
+    if (g.current.status !== "over" || reviveBusy) return;
+    setReviveBusy(true);
+    const started = showRewarded({
+      onRewarded: () => doRevive(),
+      onClose: () => setReviveBusy(false),
+      onError: () => setReviveBusy(false),
+    });
+    if (!started) setReviveBusy(false);
+  }, [reviveBusy, doRevive]);
 
   const steer = useCallback((d: Vec) => {
     const s = g.current;
@@ -748,6 +901,9 @@ export function useSnakeGame() {
     difficulty: diffRef.current,
     soundOn,
     stats,
+    sdkOn,
+    reviveAvailable,
+    reviveBusy,
     start,
     restart,
     togglePause,
@@ -755,5 +911,6 @@ export function useSnakeGame() {
     steer,
     setDifficulty,
     toggleSound,
+    requestRevive,
   };
 }
