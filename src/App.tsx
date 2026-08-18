@@ -4,7 +4,6 @@ import { HUD } from "./components/HUD";
 import { GameOverlay } from "./components/Overlays";
 import { ControlsCard, DifficultyList, PanelHeading, SessionCard } from "./components/SidePanel";
 import { DPad } from "./components/DPad";
-import { LeaderboardModal } from "./components/LeaderboardModal";
 import { IconApple, IconCrown, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
 
 const FIREFLIES = [
@@ -27,7 +26,6 @@ const STATUS_META: Record<string, { label: string; dot: string; text: string }> 
 export default function App() {
   const game = useSnakeGame();
   const [coarse, setCoarse] = useState(false);
-  const [lbOpen, setLbOpen] = useState(false);
 
   useEffect(() => {
     const mq = window.matchMedia("(pointer: coarse)");
@@ -89,9 +87,6 @@ export default function App() {
             <h1 className="font-display text-lg font-black uppercase leading-none tracking-tight text-[#eafff1]">
               Змей<span className="text-[#b8f34e]">ка</span>
             </h1>
-            <p className="mt-1 truncate text-[11px] font-semibold uppercase tracking-[0.24em] text-[#5f8a75]">
-              неоновая аркада
-            </p>
           </div>
           <div className="ml-auto hidden items-center gap-2 rounded-xl border border-[#fbbf24]/25 bg-[#2b2008]/50 px-3.5 py-2 sm:flex">
             <IconCrown className="h-4 w-4 text-[#fbbf24]" />
@@ -139,11 +134,6 @@ export default function App() {
                   onResume={game.togglePause}
                   onRestart={game.restart}
                   onMenu={game.toMenu}
-                  onLeaderboard={() => setLbOpen(true)}
-                  sdkOn={game.sdkOn}
-                  reviveAvailable={game.reviveAvailable}
-                  reviveBusy={game.reviveBusy}
-                  onRevive={game.requestRevive}
                 />
               </div>
 
@@ -200,19 +190,13 @@ export default function App() {
         </main>
 
         <footer className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-[11px] font-medium text-[#4c7561]">
-          <span className="inline-flex items-center gap-2">
-            <span
-              className={`h-1.5 w-1.5 rounded-full ${game.sdkOn ? "bg-[#b8f34e] shadow-[0_0_8px_#b8f34e]" : "bg-[#5f8a75]"}`}
-            />
-            {game.sdkOn ? "Yandex Games SDK подключен" : "Локальный режим · совместимо с Яндекс Играми"}
-          </span>
+          <span>Классика 1976 года — пересобрана на canvas и requestAnimationFrame</span>
           <span className="font-display uppercase tracking-[0.2em]">
             {game.difficulty.label} · ×{game.difficulty.mult} очков за яблоко
           </span>
         </footer>
       </div>
 
-      {lbOpen && <LeaderboardModal onClose={() => setLbOpen(false)} />}
     </div>
   );
 }
