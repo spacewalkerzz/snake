@@ -1,4 +1,4 @@
-import type { Difficulty, Status } from "../game/types";
+import { tickFor, type Difficulty, type Status } from "../game/types";
 import { IconBolt, IconCrown, IconMuted, IconPause, IconPlay, IconRestart, IconRuler, IconSound } from "./Icons";
 
 export function HUD({
@@ -27,12 +27,13 @@ export function HUD({
   const pauseDisabled = status !== "running" && status !== "paused";
   const restartDisabled = status === "idle";
 
-  // темп = базовый интервал / текущий (каждое яблоко ускоряет игру)
+  // темп = базовый интервал / текущий (каждое яблоко ускоряет игру,
+  // но скорость плавно упирается в предел режима)
   const base = difficulty.interval;
-  const tickNow = Math.max(base * 0.55, base - eaten * 2.4);
+  const tickNow = tickFor(difficulty, eaten);
   const pace = base / tickNow;
   const paceText = `×${pace.toFixed(2).replace(".", ",")}`;
-  const hot = pace >= 1.5;
+  const hot = pace >= 1.25;
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
@@ -55,7 +56,7 @@ export function HUD({
       <div className="ml-auto flex items-center gap-2">
         <span
           key={paceText}
-          title="Скорость растёт с каждым яблоком — интервал шага сокращается до 55% базового"
+          title="Скорость растёт с каждым яблоком и плавно упирается в предел режима"
           className={`score-pop inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold transition-colors ${
             hot
               ? "border-[#ff5d5d]/50 bg-[#ff5d5d]/10 text-[#ff8a8a]"

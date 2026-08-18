@@ -4,6 +4,7 @@ import {
   COLS,
   ROWS,
   difficultyOf,
+  tickFor,
   type Difficulty,
   type DifficultyKey,
   type SessionStats,
@@ -331,8 +332,7 @@ export function useSnakeGame() {
       });
       sfx.eat();
       placeFood();
-      const base = diffRef.current.interval;
-      s.tick = Math.max(base * 0.55, base - s.eaten * 2.4);
+      s.tick = tickFor(diffRef.current, s.eaten);
     } else {
       s.snake.pop();
     }
@@ -788,7 +788,7 @@ export function useSnakeGame() {
     bestRef.current = loadBest(key);
     setIsNewRecord(false);
     const s = g.current;
-    s.tick = Math.max(d.interval * 0.55, d.interval - s.eaten * 2.4);
+    s.tick = tickFor(d, s.eaten);
     sfx.click();
   }, []);
 
