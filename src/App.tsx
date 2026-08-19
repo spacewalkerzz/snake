@@ -184,7 +184,6 @@ export default function App() {
           onCustom={() => setScreen("game")}
           soundOn={game.soundOn}
           onToggleSound={game.toggleSound}
-          bests={game.bests}
         />
       )}
     </div>

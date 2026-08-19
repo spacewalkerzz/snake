@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import type { DifficultyKey } from "../game/types";
 import { sfx } from "../game/sound";
 import {
   IconChevron,
-  IconCrown,
   IconFlag,
   IconLock,
   IconMuted,
   IconSliders,
-  IconSnakeMark,
   IconSound,
 } from "./Icons";
 
@@ -18,17 +15,14 @@ export function MainMenu({
   onCustom,
   soundOn,
   onToggleSound,
-  bests,
 }: {
   onCustom: () => void;
   soundOn: boolean;
   onToggleSound: () => void;
-  bests: Record<DifficultyKey, number>;
 }) {
   const [sel, setSel] = useState<Sel>("custom");
   const [shake, setShake] = useState(0);
   const lockTimer = useRef<number | null>(null);
-  const totalBest = bests.easy + bests.medium + bests.hard;
 
   const tryConfirm = (s: Sel) => {
     sfx.unlock();
@@ -81,14 +75,8 @@ export function MainMenu({
 
   return (
     <div className="relative z-30 flex min-h-[100dvh] flex-col overflow-hidden">
-      {/* верхняя планка */}
-      <div className="flex items-center justify-between px-5 pt-5 sm:px-8">
-        <div className="flex items-center gap-2.5">
-          <IconSnakeMark className="h-9 w-9" />
-          <span className="font-display text-[11px] font-bold uppercase tracking-[0.3em] text-[#5f8a75]">
-            arcade
-          </span>
-        </div>
+      {/* кнопка звука в углу */}
+      <div className="flex items-center justify-end px-5 pt-5 sm:px-8">
         <button
           onClick={() => {
             sfx.unlock();
@@ -104,10 +92,6 @@ export function MainMenu({
 
       {/* центр */}
       <div className="flex flex-1 flex-col items-center justify-center px-5 py-8 text-center">
-        <p className="title-in mb-3 text-[11px] font-bold uppercase tracking-[0.42em] text-[#8fb8a3]">
-          классика · 1976 · пересборка
-        </p>
-
         <h1
           className="title-in font-display select-none text-[clamp(3.4rem,12vw,7.5rem)] font-black uppercase leading-[0.95] tracking-tight text-[#eafff1]"
           style={{ textShadow: "0 0 60px rgba(184,243,78,0.28), 0 6px 0 rgba(10,30,20,0.9)" }}
@@ -115,15 +99,8 @@ export function MainMenu({
           Змей<span className="text-[#b8f34e]">ка</span>
         </h1>
 
-        <p className="title-in mt-4 max-w-md text-sm font-medium leading-relaxed text-[#9cc4ae] sm:text-base">
-          Собирай яблоки, расти хвост, обходи ловушки — и не дай себя подрезать.
-        </p>
-
         {/* выбор режима */}
         <div className="rise-in-2 mt-9 w-full max-w-xl">
-          <p className="mb-2.5 text-left text-[10px] font-black uppercase tracking-[0.32em] text-[#5f8a75]">
-            Режим игры
-          </p>
           <div key={shake} className={`flex flex-col gap-2.5 ${shake ? "shake-x" : ""}`}>
             {/* кастом */}
             <button
@@ -147,16 +124,10 @@ export function MainMenu({
               >
                 <IconSliders className="h-5 w-5" />
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 text-left">
                 <span className={`font-display block text-base font-bold uppercase tracking-wide sm:text-lg ${sel === "custom" ? "text-[#eafff1]" : "text-[#bfe3cd]"}`}>
                   Кастом
                 </span>
-                <span className="mt-0.5 block truncate text-xs font-medium text-[#6f9c86]">
-                  Свободная игра: сложность, камни и лабиринты, враги, порталы и бонусы
-                </span>
-              </span>
-              <span className="hidden shrink-0 items-center gap-1.5 rounded-lg bg-[#b8f34e]/15 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[#b8f34e] sm:flex">
-                рекорд {totalBest}
               </span>
               <IconChevron
                 direction="right"
@@ -187,12 +158,9 @@ export function MainMenu({
               >
                 <IconFlag className="h-5 w-5" />
               </span>
-              <span className="min-w-0 flex-1">
+              <span className="min-w-0 flex-1 text-left">
                 <span className={`font-display block text-base font-bold uppercase tracking-wide sm:text-lg ${sel === "campaign" ? "text-[#eafff1]" : "text-[#bfe3cd]"}`}>
                   Кампания
-                </span>
-                <span className="mt-0.5 block truncate text-xs font-medium text-[#6f9c86]">
-                  Уровни с целями и боссами — уже ползёт в игру
                 </span>
               </span>
               <span className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#fbbf24]/40 bg-[#2b2008]/60 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[#fbbf24]">
@@ -237,14 +205,21 @@ export function MainMenu({
         </p>
       </div>
 
-      {/* нижняя планка: ползущая змейка и рекорды */}
-      <div className="relative pb-5">
+      {/* ползущая змейка */}
+      <div className="relative h-24">
         <svg
-          className="pointer-events-none absolute inset-x-0 bottom-10 h-16 w-full opacity-70"
+          className="pointer-events-none absolute inset-x-0 bottom-4 h-16 w-full opacity-70"
           viewBox="0 0 1200 80"
           preserveAspectRatio="none"
           aria-hidden
         >
+          <path
+            d="M -60 52 C 80 8, 200 84, 340 44 S 560 4, 700 46 S 920 84, 1060 40 S 1200 16, 1280 34"
+            fill="none"
+            stroke="rgba(184,243,78,0.12)"
+            strokeWidth="14"
+            strokeLinecap="round"
+          />
           <path
             className="snake-trail"
             d="M -60 52 C 80 8, 200 84, 340 44 S 560 4, 700 46 S 920 84, 1060 40 S 1200 16, 1280 34"
@@ -254,27 +229,7 @@ export function MainMenu({
             strokeLinecap="round"
             strokeDasharray="12 16"
           />
-          <path
-            d="M -60 52 C 80 8, 200 84, 340 44 S 560 4, 700 46 S 920 84, 1060 40 S 1200 16, 1280 34"
-            fill="none"
-            stroke="rgba(184,243,78,0.12)"
-            strokeWidth="14"
-            strokeLinecap="round"
-          />
         </svg>
-        <div className="relative flex items-center justify-center gap-2 px-5">
-          <IconCrown className="h-3.5 w-3.5 text-[#fbbf24]/80" />
-          <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#4f7a64]">
-            {totalBest > 0 ? (
-              <>
-                всего очков: <span className="text-[#fbbf24]">{totalBest}</span> · легк.{" "}
-                {bests.easy} · средн. {bests.medium} · сложн. {bests.hard}
-              </>
-            ) : (
-              "рекорды появятся после первой игры"
-            )}
-          </p>
-        </div>
       </div>
     </div>
   );
