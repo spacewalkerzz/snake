@@ -1,6 +1,6 @@
 import { DIFFICULTIES, OBSTACLE_MODES, type DifficultyKey, type GameMode, type ObstacleMode, type Status, type WorldConfig } from "../game/types";
 import type { CampaignLevel } from "../game/campaign";
-import { IconApple, IconChevron, IconCrown, IconFoe, IconPause, IconPlay, IconPortal, IconRestart, IconStar } from "./Icons";
+import { IconApple, IconChevron, IconCrown, IconFlag, IconFoe, IconPause, IconPlay, IconPortal, IconRestart, IconStar } from "./Icons";
 
 function WorldToggle({
   on,
@@ -333,8 +333,17 @@ export function GameOverlay({
               className="btn-press inline-flex items-center justify-center gap-2 rounded-xl border border-[#3a7a5c] bg-[#0f2b20] px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#bfe3cd] hover:bg-[#143828]"
             >
               <IconRestart className="h-4 w-4" />
-              Заново
+              {mode === "campaign" ? "Уровень заново" : "Заново"}
             </button>
+            {mode === "campaign" && (
+              <button
+                onClick={onLevelSelect}
+                className="btn-press inline-flex items-center justify-center gap-2 rounded-xl border border-[#fbbf24]/35 bg-[#2b2008]/40 px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#fbbf24] hover:bg-[#2b2008]/70"
+              >
+                <IconFlag className="h-4 w-4" />
+                К уровням
+              </button>
+            )}
             <button
               onClick={onMainMenu}
               className="btn-press inline-flex items-center justify-center gap-2 rounded-xl px-6 py-2 font-display text-[10px] font-bold uppercase tracking-widest text-[#5f8a75] hover:text-[#8fb8a3]"
@@ -350,34 +359,58 @@ export function GameOverlay({
 
       {status === "over" && (
         <div className="m-auto flex w-full max-w-sm flex-col items-center text-center">
-          {isNewRecord ? (
+          {mode === "custom" && isNewRecord && (
             <div className="ribbon-sway rise-in inline-flex items-center gap-2 rounded-lg border border-[#fbbf24]/60 bg-gradient-to-b from-[#fbbf24]/20 to-[#b47b12]/10 px-4 py-1.5">
               <IconCrown className="h-4 w-4 text-[#fbbf24]" />
               <span className="gold-shimmer font-display text-sm font-black uppercase tracking-[0.14em]">
                 Новый рекорд!
               </span>
             </div>
-          ) : (
+          )}
+          {!(mode === "custom" && isNewRecord) && (
             <div className="rise-in inline-flex items-center gap-2 rounded-full border border-[#ff5d5d]/40 bg-[#ff5d5d]/10 px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-[#ff8a8a]">
-              Столкновение
+              {mode === "campaign" && level ? `Уровень ${level.id} · ${level.name}` : "Столкновение"}
             </div>
           )}
           <h2 className="rise-in font-display mt-3 text-3xl font-black uppercase leading-none tracking-tight text-[#eafff1] sm:text-4xl">
-            Игра окончена
+            {mode === "campaign" ? "Не вышло" : "Игра окончена"}
           </h2>
           <div className="rise-in-1 mt-5 grid w-full grid-cols-2 gap-2.5">
             <div className="rounded-xl border border-[#23503c] bg-[#0f2b20]/85 px-4 py-3">
               <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f9c86]">Счёт</p>
               <p className="font-display mt-1 text-3xl font-black text-[#b8f34e]">{score}</p>
             </div>
-            <div className="rounded-xl border border-[#fbbf24]/30 bg-[#2b2008]/60 px-4 py-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b99448]">Рекорд</p>
-              <p className="font-display mt-1 flex items-center gap-1.5 text-3xl font-black text-[#fbbf24]">
-                <IconCrown className="h-5 w-5" />
-                {best}
+            {mode === "campaign" && level ? (
+              <div className="rounded-xl border border-[#fbbf24]/30 bg-[#2b2008]/60 px-4 py-3">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b99448]">Цель</p>
+                <p className="font-display mt-1 flex items-center gap-1.5 text-3xl font-black text-[#fbbf24]">
+                  <IconStar className="h-5 w-5" />
+                  {level.target}
+                </p>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-[#fbbf24]/30 bg-[#2b2008]/60 px-4 py-3">
+                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b99448]">Рекорд</p>
+                <p className="font-display mt-1 flex items-center gap-1.5 text-3xl font-black text-[#fbbf24]">
+                  <IconCrown className="h-5 w-5" />
+                  {best}
+                </p>
+              </div>
+            )}
+          </div>
+          {mode === "campaign" && level && (
+            <div className="rise-in-1 mt-3 w-full">
+              <div className="h-2.5 w-full overflow-hidden rounded-full border border-[#23503c] bg-[#0c2118]">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#f5a623] to-[#fbbf24] transition-[width] duration-500"
+                  style={{ width: `${Math.min(100, (score / level.target) * 100)}%` }}
+                />
+              </div>
+              <p className="mt-1.5 text-[11px] font-bold text-[#b99448]">
+                до цели не хватило {Math.max(0, level.target - score)} очков
               </p>
             </div>
-          </div>
+          )}
           <p className="rise-in-2 mt-3 text-sm text-[#9cc4ae]">
             Съедено яблок: <span className="font-bold text-[#ff8a7a]">{eaten}</span>
           </p>
@@ -409,22 +442,107 @@ export function GameOverlay({
           )}
           <div className="rise-in-2 mt-5 flex w-full flex-col gap-2.5 sm:flex-row">
             <button
-              onClick={onRestart}
+              onClick={mode === "campaign" ? onRetryLevel : onRestart}
               className="play-glow btn-press inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#b8f34e] px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#0c2416]"
             >
               <IconRestart className="h-4 w-4" />
-              Ещё раз
+              {mode === "campaign" ? "Повторить" : "Ещё раз"}
             </button>
-            <button
-              onClick={onMenu}
-              className="btn-press inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#3a7a5c] bg-[#0f2b20] px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#bfe3cd] hover:bg-[#143828]"
-            >
-              В меню
-            </button>
+            {mode === "campaign" ? (
+              <button
+                onClick={onLevelSelect}
+                className="btn-press inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#fbbf24]/35 bg-[#2b2008]/40 px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#fbbf24] hover:bg-[#2b2008]/70"
+              >
+                <IconFlag className="h-4 w-4" />
+                К уровням
+              </button>
+            ) : (
+              <button
+                onClick={onMenu}
+                className="btn-press inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#3a7a5c] bg-[#0f2b20] px-6 py-3.5 font-display text-xs font-bold uppercase tracking-widest text-[#bfe3cd] hover:bg-[#143828]"
+              >
+                Настройки
+              </button>
+            )}
           </div>
-          <p className="rise-in-3 mt-4 hidden items-center gap-1.5 text-[12px] text-[#6f9c86] sm:inline-flex">
+          <button
+            onClick={onMainMenu}
+            className="btn-press rise-in-2 mt-2.5 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-2 font-display text-[10px] font-bold uppercase tracking-widest text-[#5f8a75] hover:text-[#8fb8a3]"
+          >
+            В главное меню
+          </button>
+          <p className="rise-in-3 mt-3 hidden items-center gap-1.5 text-[12px] text-[#6f9c86] sm:inline-flex">
             <span className="kbd">Enter</span> — сыграть ещё раз
           </p>
+        </div>
+      )}
+
+      {status === "won" && level && (
+        <div className="m-auto flex w-full max-w-sm flex-col items-center text-center">
+          <div className="ribbon-sway rise-in inline-flex items-center gap-2 rounded-lg border border-[#fbbf24]/60 bg-gradient-to-b from-[#fbbf24]/20 to-[#b47b12]/10 px-4 py-1.5">
+            <IconStar className="h-4 w-4 text-[#fbbf24]" />
+            <span className="gold-shimmer font-display text-sm font-black uppercase tracking-[0.14em]">
+              Уровень пройден!
+            </span>
+          </div>
+          <h2 className="rise-in font-display mt-3 text-3xl font-black uppercase leading-none tracking-tight text-[#eafff1] sm:text-4xl">
+            {level.name}
+          </h2>
+          <p className="rise-in-1 mt-2 text-[11px] font-black uppercase tracking-[0.3em] text-[#fbbf24]">
+            Уровень {level.id} из 10
+          </p>
+          <div className="rise-in-1 mt-5 grid w-full grid-cols-2 gap-2.5">
+            <div className="rounded-xl border border-[#23503c] bg-[#0f2b20]/85 px-4 py-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f9c86]">Счёт</p>
+              <p className="font-display mt-1 text-3xl font-black text-[#b8f34e]">{score}</p>
+            </div>
+            <div className="rounded-xl border border-[#fbbf24]/30 bg-[#2b2008]/60 px-4 py-3">
+              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#b99448]">Яблок</p>
+              <p className="font-display mt-1 flex items-center gap-1.5 text-3xl font-black text-[#ff8a7a]">
+                <IconApple className="h-5 w-5" />
+                {eaten}
+              </p>
+            </div>
+          </div>
+          <div className="rise-in-2 mt-5 flex w-full flex-col gap-2.5">
+            {hasNext ? (
+              <button
+                onClick={onNextLevel}
+                className="play-glow btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-[#b8f34e] px-6 py-4 font-display text-sm font-bold uppercase tracking-widest text-[#0c2416]"
+              >
+                Следующий уровень
+                <IconChevron direction="right" className="h-4 w-4" />
+              </button>
+            ) : (
+              <button
+                onClick={onLevelSelect}
+                className="play-glow btn-press inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#fde68a] to-[#fbbf24] px-6 py-4 font-display text-sm font-bold uppercase tracking-widest text-[#3d2b00]"
+              >
+                <IconStar className="h-4 w-4" />
+                Кампания пройдена!
+              </button>
+            )}
+            <button
+              onClick={onRetryLevel}
+              className="btn-press inline-flex items-center justify-center gap-2 rounded-xl border border-[#3a7a5c] bg-[#0f2b20] px-6 py-3 font-display text-xs font-bold uppercase tracking-widest text-[#bfe3cd] hover:bg-[#143828]"
+            >
+              <IconRestart className="h-4 w-4" />
+              Переиграть — улучшить счёт
+            </button>
+            <button
+              onClick={onLevelSelect}
+              className="btn-press inline-flex items-center justify-center gap-2 rounded-xl border border-[#fbbf24]/35 bg-[#2b2008]/40 px-6 py-3 font-display text-xs font-bold uppercase tracking-widest text-[#fbbf24] hover:bg-[#2b2008]/70"
+            >
+              <IconFlag className="h-4 w-4" />
+              К уровням
+            </button>
+          </div>
+          <button
+            onClick={onMainMenu}
+            className="btn-press rise-in-3 mt-2.5 inline-flex items-center justify-center gap-2 rounded-xl px-6 py-2 font-display text-[10px] font-bold uppercase tracking-widest text-[#5f8a75] hover:text-[#8fb8a3]"
+          >
+            В главное меню
+          </button>
         </div>
       )}
     </div>

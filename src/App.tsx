@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSnakeGame } from "./hooks/useSnakeGame";
+import { CAMPAIGN_LEVELS } from "./game/campaign";
 import { HUD } from "./components/HUD";
 import { GameOverlay } from "./components/Overlays";
 import { BonusLegend, ControlsCard, PanelHeading } from "./components/SidePanel";
@@ -7,6 +8,7 @@ import { DPad } from "./components/DPad";
 import { EffectsBar } from "./components/EffectsBar";
 import { LeaderboardModal } from "./components/LeaderboardModal";
 import { MainMenu } from "./components/MainMenu";
+import { CampaignSelect } from "./components/CampaignSelect";
 import { IconCrown, IconGoldApple, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
 
 const FIREFLIES = [
@@ -23,7 +25,7 @@ export default function App() {
   const game = useSnakeGame();
   const [coarse, setCoarse] = useState(false);
   const [lbOpen, setLbOpen] = useState(false);
-  const [screen, setScreen] = useState<"menu" | "game">("menu");
+  const [screen, setScreen] = useState<"menu" | "game" | "campaign">("menu");
 
   // выход в главное меню: сбрасываем забег и возвращаемся к выбору режима
   const goMainMenu = () => {
@@ -68,7 +70,7 @@ export default function App() {
 
       <div
         className={`relative z-10 mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 pb-8 pt-5 sm:px-6 ${
-          screen === "menu" ? "hidden" : ""
+          screen !== "game" ? "hidden" : ""
         }`}
       >
         {/* шапка */}
@@ -136,6 +138,15 @@ export default function App() {
                   onRevive={game.requestRevive}
                   worldCfg={game.worldCfg}
                   onWorldCfg={game.applyWorldCfg}
+                  mode={game.mode}
+                  level={game.campaignLevel}
+                  hasNext={game.campaignLevel ? game.campaignLevel.id < CAMPAIGN_LEVELS.length : false}
+                  onLevelSelect={() => {
+                    game.toLevelSelect();
+                    setScreen("campaign");
+                  }}
+                  onRetryLevel={game.retryLevel}
+                  onNextLevel={game.nextLevel}
                 />
               </div>
             </div>
@@ -181,9 +192,25 @@ export default function App() {
       {/* главный стартовый экран */}
       {screen === "menu" && (
         <MainMenu
-          onCustom={() => setScreen("game")}
+          onCustom={() => {
+            game.enterCustom();
+            setScreen("game");
+          }}
+          onCampaign={() => setScreen("campaign")}
           soundOn={game.soundOn}
           onToggleSound={game.toggleSound}
+        />
+      )}
+
+      {/* выбор уровня кампании */}
+      {screen === "campaign" && (
+        <CampaignSelect
+          progress={game.campaignProgress}
+          onPickLevel={(id) => {
+            game.startCampaignLevel(id);
+            setScreen("game");
+          }}
+          onBack={() => setScreen("menu")}
         />
       )}
     </div>

@@ -126,7 +126,6 @@ export function MainMenu({
                 tryConfirm("campaign");
               }}
               onMouseEnter={() => setSel("campaign")}
-              aria-disabled
               className={`btn-press group flex items-center gap-4 rounded-2xl border px-4 py-3.5 text-left sm:px-5 sm:py-4 ${
                 sel === "campaign"
                   ? "border-[#fbbf24]/50 bg-[#fbbf24]/5 shadow-[0_0_44px_-14px_rgba(251,191,36,0.45)]"

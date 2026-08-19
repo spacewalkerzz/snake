@@ -711,7 +711,8 @@ export function useSnakeGame() {
     s.effects = [];
     setEffectsUi([]);
     const d = diffRef.current;
-    if (s.score > bestRef.current) {
+    // рекорды и лидерборд — только для кастом-режима; кампания живёт своим прогрессом
+    if (modeRef.current === "custom" && s.score > bestRef.current) {
       saveBest(d.key, s.score);
       bestRef.current = s.score;
       setBest(s.score);
@@ -724,7 +725,7 @@ export function useSnakeGame() {
     } else {
       setIsNewRecord(false);
     }
-    if (s.score > 0) void submitScore(s.score); // онлайн-лидерборд
+    if (modeRef.current === "custom" && s.score > 0) void submitScore(s.score); // онлайн-лидерборд
     completedRef.current += 1;
     setReviveAvailable(true); // предложить продолжить за просмотр ролика
   }, [burst]);
@@ -1621,6 +1622,17 @@ export function useSnakeGame() {
     start();
   }, [start]);
 
+  // вход в кастом-режим из главного меню: сбрасываем кампанию, показываем настройки
+  const enterCustom = useCallback(() => {
+    modeRef.current = "custom";
+    levelRef.current = null;
+    setMode("custom");
+    setCampaignLevel(null);
+    resetField();
+    g.current.status = "idle";
+    setStatus("idle");
+  }, [resetField]);
+
   /* ---------- кампания ---------- */
 
   // выбор уровня: показываем интро (status idle, режим campaign)
@@ -1944,6 +1956,7 @@ export function useSnakeGame() {
     campaignProgress,
     start,
     restart,
+    enterCustom,
     togglePause,
     toMenu,
     steer,
