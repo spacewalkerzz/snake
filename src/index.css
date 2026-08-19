@@ -180,6 +180,27 @@ body {
 }
 .overlay-fade { animation: overlay-fade 0.25s ease-out both; }
 
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(3px); }
+}
+.shake-x { animation: shake-x 0.4s ease-in-out; }
+
+@keyframes title-in {
+  from { opacity: 0; transform: translateY(-10px) scale(0.96); letter-spacing: 0.12em; }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.title-in { animation: title-in 0.45s cubic-bezier(0.2, 1, 0.3, 1) both; }
+
+@keyframes blink-soft {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+.blink-soft { animation: blink-soft 1.4s ease-in-out infinite; }
+
 .board-touch {
   touch-action: none;
   user-select: none;

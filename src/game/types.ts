@@ -77,9 +77,7 @@ export const COLS = 26;
 export const ROWS = 26;
 export const BASE_POINTS = 10;
 
-export type Status = "idle" | "running" | "paused" | "over" | "won";
-
-export type GameMode = "custom" | "campaign";
+export type Status = "idle" | "running" | "paused" | "over";
 
 export function difficultyOf(key: DifficultyKey): Difficulty {
   return DIFFICULTIES.find((d) => d.key === key) ?? DIFFICULTIES[1];

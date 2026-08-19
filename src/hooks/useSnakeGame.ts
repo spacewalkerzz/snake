@@ -13,22 +13,12 @@ import {
   type Difficulty,
   type DifficultyKey,
   type EffectKind,
-  type GameMode,
   type ObstacleMode,
   type Status,
   type Vec,
   type WorldConfig,
 } from "../game/types";
 import { sfx } from "../game/sound";
-import {
-  CAMPAIGN_LEVELS,
-  levelById,
-  loadCampaignProgress,
-  nextLevelOf,
-  saveCampaignProgress,
-  type CampaignLevel,
-  type CampaignProgress,
-} from "../game/campaign";
 import {
   cloudGetBests,
   cloudSaveBests,
@@ -440,20 +430,6 @@ export function useSnakeGame() {
   const [effectsUi, setEffectsUi] = useState<{ kind: EffectKind; ttl: number; total: number }[]>([]);
   const lastEffectsKeyRef = useRef("");
 
-  /* ---------- режимы: кастом и кампания ---------- */
-
-  const [mode, setMode] = useState<GameMode>("custom");
-  const [campaignLevel, setCampaignLevel] = useState<CampaignLevel | null>(null);
-  const [campaignProgress, setCampaignProgress] = useState<CampaignProgress>(loadCampaignProgress);
-  const modeRef = useRef<GameMode>("custom");
-  const levelRef = useRef<CampaignLevel | null>(null);
-
-  // множитель очков: в кампании он всегда ×1 (цели уровней уже откалиброваны)
-  const activeMult = useCallback(
-    () => (modeRef.current === "campaign" ? 1 : diffRef.current.mult),
-    []
-  );
-
   /* ---------- интеграция с игровой платформой ---------- */
 
   const [sdkOn, setSdkOn] = useState(false);
@@ -521,8 +497,9 @@ export function useSnakeGame() {
   }, []);
 
   /** собирает мир по настройкам: препятствия, порталы, враги */
-  const buildWorld = useCallback((cfg: WorldConfig) => {
+  const buildWorld = useCallback(() => {
     const s = g.current;
+    const cfg = worldCfgRef.current;
     s.blocked = new Set();
     s.blockedCells = [];
     s.obstacleStyle = null;
@@ -597,9 +574,8 @@ export function useSnakeGame() {
         }
       }
     }
-    // враги — ИИ-змейки: в кампании их число задаёт уровень, в кастоме — сложность
-    const campaignLvl = modeRef.current === "campaign" ? levelRef.current : null;
-    const enemyCount = campaignLvl ? campaignLvl.enemies : cfg.enemiesOn ? diffRef.current.enemies : 0;
+    // враги — ИИ-змейки, число зависит от сложности
+    const enemyCount = cfg.enemiesOn ? diffRef.current.enemies : 0;
     for (let i = 0; i < enemyCount; i++) {
       const e: Enemy = { cells: [], path: [], dir: { x: 1, y: 0 }, dead: false, respawnIn: 0 };
       if (!spawnEnemyAt(s, e)) break;
@@ -620,29 +596,6 @@ export function useSnakeGame() {
     sfx.bonus("crystal");
   }, []);
 
-  // уровень кампании пройден: фанфары, прогресс, следующий уровень открывается
-  const winLevel = useCallback(() => {
-    const s = g.current;
-    const lvl = levelRef.current;
-    if (!lvl || s.status !== "running") return;
-    s.status = "won";
-    setStatus("won");
-    const h = s.snake[0] ?? { x: 10, y: 10 };
-    burst(h.x + 0.5, h.y + 0.5, ["#fbbf24", "#ffe9a3", "#b8f34e", "#ff9f43"], 42, 4.6);
-    s.rings.push({ x: h.x + 0.5, y: h.y + 0.5, t: 0 });
-    s.rings.push({ x: h.x + 0.5, y: h.y + 0.5, t: -0.35 });
-    sfx.win();
-    setCampaignProgress((p) => {
-      const next: CampaignProgress = {
-        unlocked: Math.max(p.unlocked, Math.min(CAMPAIGN_LEVELS.length, lvl.id + 1)),
-        best: { ...p.best, [lvl.id]: Math.max(p.best[lvl.id] ?? 0, s.score) },
-      };
-      saveCampaignProgress(next);
-      return next;
-    });
-    if (s.score > 0) void submitScore(s.score);
-  }, [burst]);
-
   const resetField = useCallback(() => {
     const s = g.current;
     const cy = Math.floor(ROWS / 2);
@@ -657,8 +610,7 @@ export function useSnakeGame() {
     s.score = 0;
     s.eaten = 0;
     s.acc = 0;
-    const lvl = modeRef.current === "campaign" ? levelRef.current : null;
-    s.tick = lvl ? lvl.interval : diffRef.current.interval;
+    s.tick = diffRef.current.interval;
     s.particles = [];
     s.floats = [];
     s.rings = [];
@@ -668,11 +620,7 @@ export function useSnakeGame() {
     s.effects = [];
     s.uiAcc = 0;
     setEffectsUi([]);
-    buildWorld(
-      lvl
-        ? { obstacleMode: lvl.obstacleMode, enemiesOn: lvl.enemies > 0, portalsOn: lvl.portalsOn }
-        : worldCfgRef.current
-    );
+    buildWorld();
     placeFood();
     setScore(0);
     setEaten(0);
@@ -827,7 +775,7 @@ export function useSnakeGame() {
     if (s.path.length > s.snake.length + 2) s.path.length = s.snake.length + 2;
     if (willEat) {
       s.eaten++;
-      const pts = BASE_POINTS * activeMult();
+      const pts = BASE_POINTS * diffRef.current.mult;
       s.score += pts;
       setScore(s.score);
       setEaten(s.eaten);
@@ -844,15 +792,11 @@ export function useSnakeGame() {
       });
       sfx.eat();
       placeFood();
-      const lvlNow = modeRef.current === "campaign" ? levelRef.current : null;
-      s.tick = tickFor(
-        lvlNow ? { ...diffRef.current, interval: lvlNow.interval } : diffRef.current,
-        s.eaten
-      );
+      s.tick = tickFor(diffRef.current, s.eaten);
       maybeSpawnBonus();
     }
     if (bonus && bonusDef) {
-      const pts = bonusDef.points * activeMult();
+      const pts = bonusDef.points * diffRef.current.mult;
       s.score += pts;
       setScore(s.score);
       setLen(s.snake.length);
@@ -930,10 +874,7 @@ export function useSnakeGame() {
       if (e.path.length > e.cells.length + 2) e.path.length = e.cells.length + 2;
       if (ex === s.food.x && ey === s.food.y) placeFood();
     }
-    // цель кампании достигнута — уровень пройден
-    const targetLvl = modeRef.current === "campaign" ? levelRef.current : null;
-    if (targetLvl && s.status === "running" && s.score >= targetLvl.target) winLevel();
-  }, [burst, die, placeFood, maybeSpawnBonus, killEnemy, winLevel, activeMult]);
+  }, [burst, die, placeFood, maybeSpawnBonus, killEnemy]);
 
   /* ---------- rendering ---------- */
 

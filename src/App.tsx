@@ -6,6 +6,7 @@ import { BonusLegend, ControlsCard, PanelHeading } from "./components/SidePanel"
 import { DPad } from "./components/DPad";
 import { EffectsBar } from "./components/EffectsBar";
 import { LeaderboardModal } from "./components/LeaderboardModal";
+import { MainMenu } from "./components/MainMenu";
 import { IconCrown, IconGoldApple, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
 
 const FIREFLIES = [
@@ -22,6 +23,13 @@ export default function App() {
   const game = useSnakeGame();
   const [coarse, setCoarse] = useState(false);
   const [lbOpen, setLbOpen] = useState(false);
+  const [screen, setScreen] = useState<"menu" | "game">("menu");
+
+  // выход в главное меню: сбрасываем забег и возвращаемся к выбору режима
+  const goMainMenu = () => {
+    game.toMenu();
+    setScreen("menu");
+  };
 
   useEffect(() => {
     const mq = window.matchMedia("(pointer: coarse)");
@@ -116,6 +124,7 @@ export default function App() {
                   onResume={game.togglePause}
                   onRestart={game.restart}
                   onMenu={game.toMenu}
+                  onMainMenu={goMainMenu}
                   onLeaderboard={() => setLbOpen(true)}
                   sdkOn={game.sdkOn}
                   reviveAvailable={game.reviveAvailable}
@@ -164,6 +173,15 @@ export default function App() {
       </div>
 
       {lbOpen && <LeaderboardModal onClose={() => setLbOpen(false)} />}
+
+      {/* главное меню — стартовый экран поверх живого поля */}
+      {screen === "menu" && (
+        <MainMenu
+          onCustom={() => setScreen("game")}
+          soundOn={game.soundOn}
+          onToggleSound={game.toggleSound}
+        />
+      )}
     </div>
   );
 }

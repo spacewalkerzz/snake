@@ -115,6 +115,7 @@ export function GameOverlay({
   onResume,
   onRestart,
   onMenu,
+  onMainMenu,
   onLeaderboard,
   sdkOn,
   reviveAvailable,
@@ -135,6 +136,7 @@ export function GameOverlay({
   onResume: () => void;
   onRestart: () => void;
   onMenu: () => void;
+  onMainMenu: () => void;
   onLeaderboard: () => void;
   sdkOn: boolean;
   reviveAvailable: boolean;
@@ -263,6 +265,12 @@ export function GameOverlay({
             >
               <IconRestart className="h-4 w-4" />
               Заново
+            </button>
+            <button
+              onClick={onMainMenu}
+              className="btn-press inline-flex items-center justify-center gap-2 rounded-xl px-6 py-2 font-display text-[10px] font-bold uppercase tracking-widest text-[#5f8a75] hover:text-[#8fb8a3]"
+            >
+              В главное меню
             </button>
           </div>
           <p className="rise-in-3 mt-4 hidden items-center gap-1.5 text-[12px] text-[#6f9c86] sm:inline-flex">
