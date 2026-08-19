@@ -30,8 +30,8 @@ import {
 } from "../game/campaign";
 import { sfx } from "../game/sound";
 import {
-  cloudGetBests,
-  cloudSaveBests,
+  cloudGet,
+  cloudSave,
   gameplayStart,
   gameplayStop,
   initYaSdk,
@@ -473,7 +473,7 @@ export function useSnakeGame() {
     bestsRef.current = bests;
   }, [bests]);
 
-  // Инициализация SDK, сигнал «игра готова», слияние облачных рекордов
+  // Инициализация SDK, сигнал «игра готова», слияние облачного сохранения
   useEffect(() => {
     let alive = true;
     void initYaSdk().then((ok) => {
@@ -481,17 +481,35 @@ export function useSnakeGame() {
       setSdkOn(ok);
       if (!ok) return;
       loadingReady();
-      void cloudGetBests().then((cloud) => {
+      void cloudGet().then((cloud) => {
         if (!alive || !cloud) return;
-        const merged = { ...bestsRef.current };
-        (Object.keys(merged) as DifficultyKey[]).forEach((k) => {
-          merged[k] = Math.max(merged[k], Number(cloud[k]) || 0);
-          saveBest(k, merged[k]);
-        });
-        bestsRef.current = merged;
-        setBests(merged);
-        bestRef.current = merged[diffRef.current.key];
-        setBest(bestRef.current);
+        // рекорды кастома
+        if (cloud.bests) {
+          const merged = { ...bestsRef.current };
+          (Object.keys(merged) as DifficultyKey[]).forEach((k) => {
+            merged[k] = Math.max(merged[k], Number(cloud.bests![k]) || 0);
+            saveBest(k, merged[k]);
+          });
+          bestsRef.current = merged;
+          setBests(merged);
+          bestRef.current = merged[diffRef.current.key];
+          setBest(bestRef.current);
+        }
+        // прогресс кампании
+        if (cloud.campaign) {
+          const local = loadCampaignProgress();
+          const cm = { ...local };
+          cm.unlocked = Math.max(cm.unlocked, Number(cloud.campaign.unlocked) || 1);
+          const cloudBest = cloud.campaign.best ?? {};
+          for (const [k, v] of Object.entries(cloudBest)) {
+            const id = Number(k);
+            if (Number.isFinite(id)) {
+              cm.best[id] = Math.max(cm.best[id] ?? 0, Number(v) || 0);
+            }
+          }
+          saveCampaignProgress(cm);
+          setCampaignProgress(cm);
+        }
       });
     });
     return () => {
@@ -636,9 +654,10 @@ export function useSnakeGame() {
         best: { ...p.best, [lvl.id]: Math.max(p.best[lvl.id] ?? 0, s.score) },
       };
       saveCampaignProgress(next);
+      // прогресс кампании — тоже в облачный профиль игрока
+      void cloudSave({ campaign: { unlocked: next.unlocked, best: next.best } });
       return next;
     });
-    if (s.score > 0) void submitScore(s.score);
   }, []);
 
   const resetField = useCallback(() => {
@@ -719,7 +738,7 @@ export function useSnakeGame() {
       const nextBests = { ...bestsRef.current, [d.key]: s.score };
       bestsRef.current = nextBests;
       setBests(nextBests);
-      void cloudSaveBests(nextBests); // облачное сохранение в профиле игрока
+      void cloudSave({ bests: nextBests }); // облачное сохранение в профиле игрока
       setIsNewRecord(true);
       setTimeout(() => sfx.record(), 380);
     } else {

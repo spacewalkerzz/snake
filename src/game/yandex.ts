@@ -142,21 +142,54 @@ function getPlayer(): Promise<any | null> {
   return playerPromise ?? Promise.resolve(null);
 }
 
-export async function cloudSaveBests(bests: Record<string, number>): Promise<void> {
+/** Всё, что игра хранит в облачном профиле игрока. */
+export interface CloudData {
+  /** рекорды кастом-режима по сложностям */
+  bests?: Record<string, number>;
+  /** прогресс кампании: открытые уровни и лучший счёт каждого */
+  campaign?: { unlocked?: number; best?: Record<number, number> };
+}
+
+const CLOUD_KEY = "snakeSave";
+
+/** Слияние с тем, что уже лежит в облаке, и сохранение. */
+export async function cloudSave(patch: CloudData): Promise<void> {
   const p = await getPlayer();
   if (!p?.setData) return;
   try {
-    await p.setData({ snakeBests: bests }, true);
+    const prev = (await cloudGet()) ?? {};
+    const merged: CloudData = { ...prev, ...patch };
+    if (prev.bests && patch.bests) {
+      const m: Record<string, number> = { ...prev.bests };
+      for (const [k, v] of Object.entries(patch.bests)) {
+        m[k] = Math.max(Number(m[k]) || 0, Number(v) || 0);
+      }
+      merged.bests = m;
+    }
+    if (prev.campaign && patch.campaign) {
+      const pb = prev.campaign.best ?? {};
+      const nb = patch.campaign.best ?? {};
+      const bm: Record<number, number> = { ...pb };
+      for (const [k, v] of Object.entries(nb)) {
+        const key = Number(k);
+        bm[key] = Math.max(Number(pb[key]) || 0, Number(v) || 0);
+      }
+      merged.campaign = {
+        unlocked: Math.max(prev.campaign.unlocked ?? 1, patch.campaign.unlocked ?? 1),
+        best: bm,
+      };
+    }
+    await p.setData({ [CLOUD_KEY]: merged }, true);
   } catch { /* noop */ }
 }
 
-export async function cloudGetBests(): Promise<Record<string, number> | null> {
+export async function cloudGet(): Promise<CloudData | null> {
   const p = await getPlayer();
   if (!p?.getData) return null;
   try {
-    const data = await p.getData(["snakeBests"]);
-    const b = data?.snakeBests;
-    return b && typeof b === "object" ? (b as Record<string, number>) : null;
+    const data = await p.getData([CLOUD_KEY]);
+    const d = data?.[CLOUD_KEY];
+    return d && typeof d === "object" ? (d as CloudData) : null;
   } catch {
     return null;
   }

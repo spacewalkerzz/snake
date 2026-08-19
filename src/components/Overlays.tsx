@@ -431,12 +431,12 @@ export function GameOverlay({
                 ) : (
                   <>
                     <IconPlay className="h-4 w-4" />
-                    Продолжить игру
+                    {mode === "campaign" ? "Продолжить уровень" : "Продолжить игру"}
                   </>
                 )}
               </span>
               <span className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.14em] opacity-75">
-                короткий ролик · 1 раз за игру
+                короткий ролик · 1 раз за попытку
               </span>
             </button>
           )}
