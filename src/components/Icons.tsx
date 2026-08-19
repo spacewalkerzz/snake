@@ -60,6 +60,36 @@ export function IconMuted({ className, strokeWidth = 2 }: IconProps) {
   );
 }
 
+export function IconLock({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" strokeLinejoin="round" className={base(className)} aria-hidden>
+      <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+      <path d="M8 10.5V7.5a4 4 0 0 1 8 0v3" />
+      <circle cx="12" cy="15.5" r="1.4" fill="currentColor" stroke="none" />
+    </svg>
+  );
+}
+
+export function IconSliders({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={strokeWidth} strokeLinecap="round" className={base(className)} aria-hidden>
+      <path d="M4 7h9M19.5 7H20M4 12h2.5M12 12h8M4 17h11M20.5 17H20" />
+      <circle cx="16" cy="7" r="2.2" />
+      <circle cx="9" cy="12" r="2.2" />
+      <circle cx="17.5" cy="17" r="2.2" />
+    </svg>
+  );
+}
+
+export function IconFlag({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" className={base(className)} aria-hidden>
+      <path d="M6 2.8v18.4" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+      <path d="M6.5 4h11l-2.7 4 2.7 4h-11z" fill="currentColor" />
+    </svg>
+  );
+}
+
 export function IconChevron({ className, direction = "up" }: IconProps & { direction?: "up" | "down" | "left" | "right" }) {
   const rot = { up: 0, right: 90, down: 180, left: 270 }[direction];
   return (
