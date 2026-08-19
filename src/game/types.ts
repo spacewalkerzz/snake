@@ -73,8 +73,8 @@ export const DIFFICULTIES: Difficulty[] = [
   },
 ];
 
-export const COLS = 21;
-export const ROWS = 21;
+export const COLS = 26;
+export const ROWS = 26;
 export const BASE_POINTS = 10;
 
 export type Status = "idle" | "running" | "paused" | "over";

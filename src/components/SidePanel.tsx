@@ -1,5 +1,5 @@
 import { BONUS_DEFS, type BonusKind } from "../game/types";
-import { IconBolt, IconClock, IconCrystal, IconFoe, IconGoldApple, IconMover, IconPortal, IconShield, IconWall } from "./Icons";
+import { IconBolt, IconClock, IconCrystal, IconGoldApple, IconShield } from "./Icons";
 
 const BONUS_ORDER: BonusKind[] = ["gold", "bolt", "clock", "crystal", "shield"];
 
@@ -42,56 +42,7 @@ export function BonusLegend() {
   );
 }
 
-const HAZARDS = [
-  {
-    icon: IconWall,
-    color: "#8fae9c",
-    title: "Камни и лабиринт",
-    text: "Неподвижные стены. Касание смертельно — щит позволяет пройти сквозь.",
-  },
-  {
-    icon: IconMover,
-    color: "#ff9f43",
-    title: "Движущиеся блоки",
-    text: "Патрулируют маршруты туда-обратно и давят всех на пути.",
-  },
-  {
-    icon: IconPortal,
-    color: "#a78bfa",
-    title: "Порталы",
-    text: "Парные воронки: влетел в одну — мгновенно вылетел из другой.",
-  },
-  {
-    icon: IconFoe,
-    color: "#ff7a45",
-    title: "Враги-змейки",
-    text: "ИИ охотится за яблоками и подрезает. Загнанный в ловушку враг гибнет: +30×очков.",
-  },
-];
 
-export function HazardLegend() {
-  return (
-    <div className="flex flex-col gap-1.5">
-      {HAZARDS.map((h) => (
-        <div
-          key={h.title}
-          className="flex items-center gap-2.5 rounded-xl border border-[#16352a] bg-[#0c2118]/60 px-3 py-2 transition-colors hover:border-[#2b5a44]"
-        >
-          <h.icon className="h-5 w-5 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-[12px] font-extrabold leading-tight" style={{ color: h.color }}>
-              {h.title}
-            </p>
-            <p className="text-[11px] font-medium leading-tight text-[#6f9c86]">{h.text}</p>
-          </div>
-        </div>
-      ))}
-      <p className="mt-1 px-1 text-[11px] leading-relaxed text-[#5f8a75]">
-        Всё включается в меню перед стартом: препятствия, враги и порталы.
-      </p>
-    </div>
-  );
-}
 
 function KeyRow({ keys, label }: { keys: string[]; label: string }) {
   return (

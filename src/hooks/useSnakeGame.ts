@@ -149,18 +149,19 @@ function mazeCells(): Vec[] {
   const v = (x: number, y0: number, y1: number) => {
     for (let y = y0; y <= y1; y++) cells.push({ x, y });
   };
-  h(4, 3, 8);
-  h(4, 12, 17);
-  h(16, 3, 8);
-  h(16, 12, 17);
-  v(4, 7, 9);
-  v(16, 7, 9);
-  v(4, 11, 13);
-  v(16, 11, 13);
-  h(7, 8, 12);
-  h(13, 8, 12);
-  v(10, 2, 3);
-  v(10, 17, 18);
+  h(4, 3, 9);
+  h(4, 16, 22);
+  h(21, 3, 9);
+  h(21, 16, 22);
+  v(4, 7, 11);
+  v(4, 14, 18);
+  v(21, 7, 11);
+  v(21, 14, 18);
+  h(8, 10, 15);
+  h(17, 10, 15);
+  v(13, 10, 15);
+  v(13, 1, 2);
+  v(13, 23, 24);
   return cells;
 }
 
@@ -175,7 +176,7 @@ function moverDefs(): Vec[][] {
     for (let y = y0; y <= y1; y++) arr.push({ x, y });
     return arr;
   };
-  return [h(5, 3, 17), h(15, 3, 17), v(10, 6, 14)];
+  return [h(6, 3, 22), h(19, 3, 22), v(13, 7, 18)];
 }
 
 interface WorldLike {
@@ -199,7 +200,7 @@ function portalTarget(s: WorldLike, x: number, y: number): Vec | null {
   return null;
 }
 
-const inSpawnBox = (x: number, y: number) => x >= 1 && x <= 8 && y >= 8 && y <= 12;
+const inSpawnBox = (x: number, y: number) => x >= 1 && x <= 8 && y >= 9 && y <= 16;
 
 function cellTaken(s: WorldLike, x: number, y: number) {
   return (
@@ -272,10 +273,10 @@ function findEnemyRun(s: WorldLike): Vec[] | null {
       const free = x < COLS && !cellTaken(s, x, y);
       if (free) run.push({ x, y });
       if (!free || x === COLS) {
-        if (run.length >= 5) {
+        if (run.length >= 6) {
           const start = run[0];
           const dist = Math.abs(start.x + 2 - head.x) + Math.abs(start.y - head.y);
-          if (dist >= 6) candidates.push(run);
+          if (dist >= 8) candidates.push(run);
         }
         run = [];
       }
@@ -517,7 +518,7 @@ export function useSnakeGame() {
       s.obstacleStyle = "stone";
       let placed = 0;
       let tries = 0;
-      while (placed < 10 && tries < 500) {
+      while (placed < 16 && tries < 800) {
         tries++;
         const x = 1 + Math.floor(Math.random() * (COLS - 2));
         const y = 1 + Math.floor(Math.random() * (ROWS - 2));
@@ -565,7 +566,7 @@ export function useSnakeGame() {
         if (done) break;
         for (const b of cand) {
           if (a === b) continue;
-          if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 10) {
+          if (Math.abs(a.x - b.x) + Math.abs(a.y - b.y) >= 16) {
             s.portal = { a, b };
             done = true;
             break;

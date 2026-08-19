@@ -2,11 +2,11 @@ import { useEffect, useState } from "react";
 import { useSnakeGame } from "./hooks/useSnakeGame";
 import { HUD } from "./components/HUD";
 import { GameOverlay } from "./components/Overlays";
-import { BonusLegend, ControlsCard, HazardLegend, PanelHeading } from "./components/SidePanel";
+import { BonusLegend, ControlsCard, PanelHeading } from "./components/SidePanel";
 import { DPad } from "./components/DPad";
 import { EffectsBar } from "./components/EffectsBar";
 import { LeaderboardModal } from "./components/LeaderboardModal";
-import { IconCrown, IconGoldApple, IconHand, IconKeyboard, IconMover, IconSnakeMark } from "./components/Icons";
+import { IconCrown, IconGoldApple, IconHand, IconKeyboard, IconSnakeMark } from "./components/Icons";
 
 const FIREFLIES = [
   { left: "8%", top: "22%", size: 5, color: "#b8f34e", dur: 11, dx: "52px", dy: "-80px", op: 0.5, delay: 0 },
@@ -157,11 +157,6 @@ export default function App() {
             <div className="panel rounded-2xl p-4">
               <PanelHeading icon={<IconGoldApple className="h-4 w-4" />}>Бонусы</PanelHeading>
               <BonusLegend />
-            </div>
-
-            <div className="panel rounded-2xl p-4">
-              <PanelHeading icon={<IconMover className="h-4 w-4" />}>Опасности</PanelHeading>
-              <HazardLegend />
             </div>
           </aside>
         </main>
