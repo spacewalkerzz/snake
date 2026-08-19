@@ -66,7 +66,11 @@ export default function App() {
         ))}
       </div>
 
-      <div className="relative z-10 mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 pb-8 pt-5 sm:px-6">
+      <div
+        className={`relative z-10 mx-auto flex min-h-screen w-full max-w-6xl flex-col px-4 pb-8 pt-5 sm:px-6 ${
+          screen === "menu" ? "hidden" : ""
+        }`}
+      >
         {/* шапка */}
         <header className="mb-5 flex items-center gap-3">
           <a href="#" className="logo-wiggle shrink-0" onClick={(e) => e.preventDefault()} aria-label="Змейка">
@@ -174,12 +178,13 @@ export default function App() {
 
       {lbOpen && <LeaderboardModal onClose={() => setLbOpen(false)} />}
 
-      {/* главное меню — стартовый экран поверх живого поля */}
+      {/* главный стартовый экран */}
       {screen === "menu" && (
         <MainMenu
           onCustom={() => setScreen("game")}
           soundOn={game.soundOn}
           onToggleSound={game.toggleSound}
+          bests={game.bests}
         />
       )}
     </div>

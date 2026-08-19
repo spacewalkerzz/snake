@@ -201,6 +201,14 @@ body {
 }
 .blink-soft { animation: blink-soft 1.4s ease-in-out infinite; }
 
+@keyframes snake-crawl {
+  to { stroke-dashoffset: -280; }
+}
+.snake-trail {
+  animation: snake-crawl 6s linear infinite;
+  filter: drop-shadow(0 0 6px rgba(139, 228, 72, 0.55));
+}
+
 .board-touch {
   touch-action: none;
   user-select: none;
