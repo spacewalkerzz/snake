@@ -90,6 +90,14 @@ export function IconFlag({ className }: IconProps) {
   );
 }
 
+export function IconStar({ className }: IconProps) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" className={base(className)} aria-hidden>
+      <path d="m12 2.8 2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.6l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.8Z" />
+    </svg>
+  );
+}
+
 export function IconChevron({ className, direction = "up" }: IconProps & { direction?: "up" | "down" | "left" | "right" }) {
   const rot = { up: 0, right: 90, down: 180, left: 270 }[direction];
   return (

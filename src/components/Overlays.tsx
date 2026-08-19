@@ -1,5 +1,6 @@
-import { DIFFICULTIES, OBSTACLE_MODES, type DifficultyKey, type ObstacleMode, type Status, type WorldConfig } from "../game/types";
-import { IconApple, IconCrown, IconFoe, IconPause, IconPlay, IconPortal, IconRestart } from "./Icons";
+import { DIFFICULTIES, OBSTACLE_MODES, type DifficultyKey, type GameMode, type ObstacleMode, type Status, type WorldConfig } from "../game/types";
+import type { CampaignLevel } from "../game/campaign";
+import { IconApple, IconChevron, IconCrown, IconFoe, IconPause, IconPlay, IconPortal, IconRestart, IconStar } from "./Icons";
 
 function WorldToggle({
   on,
@@ -123,6 +124,12 @@ export function GameOverlay({
   onRevive,
   worldCfg,
   onWorldCfg,
+  mode,
+  level,
+  hasNext,
+  onLevelSelect,
+  onRetryLevel,
+  onNextLevel,
 }: {
   status: Status;
   score: number;
@@ -144,13 +151,26 @@ export function GameOverlay({
   onRevive: () => void;
   worldCfg: WorldConfig;
   onWorldCfg: (patch: Partial<WorldConfig>) => void;
+  mode: GameMode;
+  level: CampaignLevel | null;
+  hasNext: boolean;
+  onLevelSelect: () => void;
+  onRetryLevel: () => void;
+  onNextLevel: () => void;
 }) {
   if (status === "running") return null;
 
   return (
     <div className="overlay-fade absolute inset-0 z-20 flex overflow-y-auto rounded-[22px] bg-[#06140e]/82 p-4 backdrop-blur-[3px]">
-      {status === "idle" && (
+      {status === "idle" && mode === "custom" && (
         <div className="m-auto flex w-full max-w-sm flex-col items-center text-center">
+          <button
+            onClick={onMainMenu}
+            className="btn-press rise-in mb-3 inline-flex items-center gap-1.5 rounded-lg border border-[#23503c] bg-[#0f2b20]/80 px-3 py-1.5 text-[11px] font-bold text-[#bfe3cd] hover:border-[#3a7a5c] hover:text-[#eafff1]"
+          >
+            <IconChevron direction="left" className="h-3.5 w-3.5" />
+            В главное меню
+          </button>
           <div className="rise-in mb-3 inline-flex items-center gap-2 rounded-full border border-[#fbbf24]/40 bg-[#fbbf24]/10 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[#fbbf24]">
             <IconApple className="h-3.5 w-3.5" />
             Аркадная классика
@@ -237,6 +257,55 @@ export function GameOverlay({
           <p className="rise-in-3 mt-4 text-[12px] font-medium text-[#6f9c86] sm:hidden">
             Свайпы по полю · клавиши-стрелки на клавиатуре
           </p>
+        </div>
+      )}
+
+      {status === "idle" && mode === "campaign" && level && (
+        <div className="m-auto flex w-full max-w-sm flex-col items-center text-center">
+          <button
+            onClick={onLevelSelect}
+            className="btn-press rise-in mb-4 inline-flex items-center gap-1.5 rounded-lg border border-[#23503c] bg-[#0f2b20]/80 px-3 py-1.5 text-[11px] font-bold text-[#bfe3cd] hover:border-[#3a7a5c] hover:text-[#eafff1]"
+          >
+            <IconChevron direction="left" className="h-3.5 w-3.5" />
+            К уровням
+          </button>
+          <p className="rise-in text-[11px] font-black uppercase tracking-[0.3em] text-[#fbbf24]">
+            Уровень {level.id} из 10
+          </p>
+          <h2 className="rise-in font-display mt-2 text-3xl font-black uppercase leading-none tracking-tight text-[#eafff1] sm:text-4xl">
+            {level.name}
+          </h2>
+          <p className="rise-in-1 mt-3 max-w-[300px] text-sm leading-relaxed text-[#9cc4ae]">{level.desc}</p>
+
+          <div className="rise-in-2 mt-5 w-full rounded-xl border border-[#23503c] bg-[#0f2b20]/85 px-4 py-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#6f9c86]">Цель уровня</p>
+            <p className="font-display mt-1 text-3xl font-black text-[#b8f34e]">{level.target} очков</p>
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5">
+              {level.obstacleMode !== "none" && (
+                <span className="rounded-md bg-[#16352a] px-2 py-1 text-[10px] font-black uppercase text-[#ff9f43]">
+                  {level.obstacleMode === "stones" ? "Камни" : level.obstacleMode === "maze" ? "Лабиринт" : "Блоки"}
+                </span>
+              )}
+              {level.portalsOn && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#16352a] px-2 py-1 text-[10px] font-black uppercase text-[#a78bfa]">
+                  <IconPortal className="h-3 w-3" /> Порталы
+                </span>
+              )}
+              {level.enemies > 0 && (
+                <span className="inline-flex items-center gap-1 rounded-md bg-[#16352a] px-2 py-1 text-[10px] font-black uppercase text-[#ff7a45]">
+                  <IconFoe className="h-3 w-3" /> Враги: {level.enemies}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <button
+            onClick={onStart}
+            className="play-glow btn-press rise-in-3 mt-5 inline-flex w-full max-w-[260px] items-center justify-center gap-2.5 rounded-xl bg-[#b8f34e] px-8 py-4 font-display text-sm font-bold uppercase tracking-widest text-[#0c2416]"
+          >
+            <IconPlay className="h-4 w-4" />
+            Старт
+          </button>
         </div>
       )}
 

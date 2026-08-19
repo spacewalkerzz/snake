@@ -106,4 +106,9 @@ export const sfx = {
     const notes = [523, 659, 784, 1047, 1319];
     notes.forEach((f, i) => tone(f, 0.16, "triangle", 0.05, undefined, i * 0.09));
   },
+  win() {
+    const notes = [523, 659, 784, 1047];
+    notes.forEach((f, i) => tone(f, 0.18, "triangle", 0.05, undefined, i * 0.08));
+    tone(1568, 0.4, "triangle", 0.045, undefined, 0.34);
+  },
 };

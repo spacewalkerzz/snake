@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { sfx } from "../game/sound";
 import {
   IconChevron,
   IconFlag,
-  IconLock,
   IconMuted,
   IconSliders,
   IconSound,
@@ -13,26 +12,22 @@ type Sel = "custom" | "campaign";
 
 export function MainMenu({
   onCustom,
+  onCampaign,
   soundOn,
   onToggleSound,
 }: {
   onCustom: () => void;
+  onCampaign: () => void;
   soundOn: boolean;
   onToggleSound: () => void;
 }) {
   const [sel, setSel] = useState<Sel>("custom");
-  const [shake, setShake] = useState(0);
-  const lockTimer = useRef<number | null>(null);
 
   const tryConfirm = (s: Sel) => {
     sfx.unlock();
-    if (s === "custom") {
-      sfx.start();
-      onCustom();
-    } else {
-      sfx.pause();
-      setShake((n) => n + 1);
-    }
+    sfx.start();
+    if (s === "custom") onCustom();
+    else onCampaign();
   };
 
   const moveSel = (dir: -1 | 1) => {
@@ -62,17 +57,6 @@ export function MainMenu({
     return () => window.removeEventListener("keydown", onKey, true);
   }, [sel]);
 
-  useEffect(() => {
-    if (shake) {
-      if (lockTimer.current) window.clearTimeout(lockTimer.current);
-      lockTimer.current = window.setTimeout(() => setShake(0), 450);
-    }
-  }, [shake]);
-
-  useEffect(() => () => {
-    if (lockTimer.current) window.clearTimeout(lockTimer.current);
-  }, []);
-
   return (
     <div className="relative z-30 flex min-h-[100dvh] flex-col overflow-hidden">
       {/* кнопка звука в углу */}
@@ -101,7 +85,7 @@ export function MainMenu({
 
         {/* выбор режима */}
         <div className="rise-in-2 mt-9 w-full max-w-xl">
-          <div key={shake} className={`flex flex-col gap-2.5 ${shake ? "shake-x" : ""}`}>
+          <div className="flex flex-col gap-2.5">
             {/* кастом */}
             <button
               onClick={() => {
@@ -163,9 +147,8 @@ export function MainMenu({
                   Кампания
                 </span>
               </span>
-              <span className="flex shrink-0 items-center gap-1.5 rounded-lg border border-[#fbbf24]/40 bg-[#2b2008]/60 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[#fbbf24]">
-                <IconLock className="h-3 w-3" />
-                скоро
+              <span className="flex shrink-0 items-center rounded-lg border border-[#fbbf24]/40 bg-[#2b2008]/60 px-2.5 py-1 text-[10px] font-black uppercase tracking-widest text-[#fbbf24]">
+                10 уровней
               </span>
               <IconChevron
                 direction="right"
@@ -173,17 +156,11 @@ export function MainMenu({
               />
             </button>
           </div>
-
-          {shake > 0 && (
-            <p className="overlay-fade mt-2.5 text-xs font-bold text-[#fbbf24]">
-              Кампания в разработке — пока играй в «Кастом»
-            </p>
-          )}
         </div>
 
         {/* кнопка старта */}
         <button
-          onClick={() => tryConfirm("custom")}
+          onClick={() => tryConfirm(sel)}
           className="play-glow btn-press rise-in-3 mt-8 inline-flex items-center justify-center gap-3 rounded-2xl bg-[#b8f34e] px-12 py-4.5 font-display text-base font-black uppercase tracking-[0.22em] text-[#0c2416] sm:px-14"
         >
           Играть
